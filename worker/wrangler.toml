@@ -1,0 +1,12 @@
+name = "cardslop"
+main = "src/index.ts"
+compatibility_date = "2025-04-10"
+
+[durable_objects]
+bindings = [
+  { name = "UNO_ROOMS", class_name = "UnoRoom" }
+]
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["UnoRoom"]

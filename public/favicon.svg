@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect x="6" y="4" width="36" height="50" rx="7" transform="rotate(-12 24 29)" fill="#e81123" stroke="#fff" stroke-width="3"/>
+  <rect x="22" y="8" width="36" height="50" rx="7" transform="rotate(10 40 33)" fill="#16191f" stroke="#fff" stroke-width="3"/>
+  <ellipse cx="40" cy="33" rx="12" ry="18" transform="rotate(-12 40 33)" fill="#ffd200"/>
+  <text x="40" y="39" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="900" font-size="16" fill="#16191f">CS</text>
+</svg>
