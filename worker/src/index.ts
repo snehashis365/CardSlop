@@ -20,7 +20,7 @@ export default {
     const match =
       url.pathname.match(/^\/uno\/room\/([a-zA-Z0-9_-]+)/) ||
       url.pathname.match(/^\/room\/([a-zA-Z0-9_-]+)/);
-    const roomId = match?.[1] || url.searchParams.get('room');
+    const roomId = (match?.[1] || url.searchParams.get('room') || '').trim().toLowerCase();
     if (!roomId) {
       return new Response(JSON.stringify({ ok: true, service: 'cardslop-cloud' }), {
         headers: { 'Content-Type': 'application/json', ...CORS_HEADERS },

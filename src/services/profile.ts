@@ -74,15 +74,30 @@ export async function compressAvatarFile(file: File): Promise<string> {
   }
 }
 
+/**
+ * Extracts a normalized lowercase room slug from a bare code (`delta-4821`),
+ * a URL hash (`#uno=delta-4821`), or a full invite URL.
+ */
+export function extractRoomId(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const fromParam = trimmed.match(/(?:uno|room)=([a-zA-Z0-9_-]{3,40})/i);
+  if (fromParam) return fromParam[1].toLowerCase();
+  const fromHash = trimmed.match(/#([a-zA-Z0-9_-]{3,40})$/);
+  if (fromHash && fromHash[1].toLowerCase() !== 'uno') return fromHash[1].toLowerCase();
+  const bare = trimmed.match(/^([a-zA-Z0-9_-]{3,40})$/);
+  return bare ? bare[1].toLowerCase() : null;
+}
+
 export function getRoomIdFromHash(): string | null {
   if (typeof window === 'undefined') return null;
-  const match = window.location.hash.match(/(?:uno|room)=([a-zA-Z0-9_-]{3,40})/);
-  return match ? match[1] : null;
+  return extractRoomId(window.location.hash);
 }
 
 export function setRoomHash(roomId: string, kind: 'room' | 'cloud' | 'uno' = 'uno'): void {
   if (typeof window === 'undefined') return;
-  const next = `#${kind}=${encodeURIComponent(roomId)}`;
+  const normalized = roomId.trim().toLowerCase();
+  const next = `#${kind}=${encodeURIComponent(normalized)}`;
   if (window.location.hash !== next) {
     window.history.replaceState(null, '', next);
   }

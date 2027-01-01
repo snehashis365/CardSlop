@@ -8,7 +8,7 @@ import {
 } from '../../game/soundboardData';
 import type { LocalProfile } from '../../game/types';
 import { soundEngine } from '../../services/audio';
-import { setRoomHash } from '../../services/profile';
+import { extractRoomId, getRoomIdFromHash, setRoomHash } from '../../services/profile';
 import { triggerHaptic } from '../../services/haptics';
 import { UnoCloudClient } from '../../services/unoCloud';
 import type { UnoAction, UnoClientView, UnoLogEvent } from '../../uno/types';
@@ -155,6 +155,7 @@ export const UnoShell: React.FC<UnoShellProps> = ({
   const toastTimerRef = useRef<number | null>(null);
   const autoJoinedRef = useRef(false);
   const packetSeqRef = useRef(0);
+  const connectSeqRef = useRef(0);
   const eventMemeRef = useRef(eventMemeEnabled);
   const latestEventSoundsRef = useRef<MatchEventSounds | undefined>(undefined);
   eventMemeRef.current = eventMemeEnabled;
@@ -166,7 +167,8 @@ export const UnoShell: React.FC<UnoShellProps> = ({
     toastTimerRef.current = window.setTimeout(() => setLatestToast(null), 2800);
   }, []);
 
-  const leaveRoom = useCallback(async () => {
+  const leaveRoom = useCallback(async (preserveHash = false) => {
+    connectSeqRef.current += 1;
     const client = clientRef.current;
     clientRef.current = null;
     if (client) await client.leave();
@@ -174,19 +176,26 @@ export const UnoShell: React.FC<UnoShellProps> = ({
     setLatestPacket(null);
     setConnectionStatus('idle');
     setJoinError(null);
-    if (typeof window !== 'undefined' && window.location.hash.includes('uno=')) {
-      window.history.replaceState(null, '', `${window.location.pathname}#uno`);
+    if (!preserveHash && typeof window !== 'undefined' && window.location.hash.includes('uno=')) {
+      window.history.replaceState(null, '', window.location.pathname);
     }
   }, []);
 
   const connectToRoom = useCallback(
-    async (roomId: string, isCreator: boolean) => {
-      await leaveRoom();
+    async (rawRoomId: string, isCreator: boolean) => {
+      const roomId = extractRoomId(rawRoomId);
+      if (!roomId) {
+        setJoinError('Invalid room code or invite link.');
+        return;
+      }
+      await leaveRoom(true);
+      const attemptSeq = ++connectSeqRef.current;
       setJoinError(null);
       setConnectionStatus('connecting');
 
       const client = new UnoCloudClient(roomId, cloudServerUrl, profile, {
         onState: (nextState, events) => {
+          if (attemptSeq !== connectSeqRef.current) return;
           setRoomState(nextState);
           packetSeqRef.current += 1;
           setLatestPacket({ seq: packetSeqRef.current, view: nextState, events });
@@ -196,9 +205,11 @@ export const UnoShell: React.FC<UnoShellProps> = ({
           showToast(`${msg.senderName} played a sound`);
         },
         onStatusChange: (status) => {
+          if (attemptSeq !== connectSeqRef.current) return;
           setConnectionStatus(status);
         },
         onError: (msg) => {
+          if (attemptSeq !== connectSeqRef.current) return;
           showToast(msg);
           setJoinError(msg);
         },
@@ -206,11 +217,14 @@ export const UnoShell: React.FC<UnoShellProps> = ({
       clientRef.current = client;
 
       const res = await client.connect(isCreator);
+      if (attemptSeq !== connectSeqRef.current || res.reason === 'aborted') {
+        return;
+      }
       if (!res.ok) {
         clientRef.current = null;
         setJoinError(
           res.reason === 'not_found'
-            ? `UNO room "${roomId}" was not found.`
+            ? `CardSlop room "${roomId}" was not found.`
             : 'Could not reach the cloud game server.'
         );
         return;
@@ -228,10 +242,24 @@ export const UnoShell: React.FC<UnoShellProps> = ({
     }
   }, [initialRoomId, connectToRoom]);
 
+  // Also auto-join if an invite hash is pasted/navigated into an already-open tab
+  useEffect(() => {
+    const onHashChange = () => {
+      const nextRoom = getRoomIdFromHash();
+      if (nextRoom && nextRoom !== clientRef.current?.roomId) {
+        void connectToRoom(nextRoom, false);
+      }
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, [connectToRoom]);
+
   // Cleanup socket on unmount
   useEffect(() => {
     return () => {
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+      autoJoinedRef.current = false;
+      connectSeqRef.current += 1;
       const client = clientRef.current;
       clientRef.current = null;
       if (client) void client.leave();

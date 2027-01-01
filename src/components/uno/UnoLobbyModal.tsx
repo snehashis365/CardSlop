@@ -299,17 +299,20 @@ export const UnoLobbyModal: React.FC<UnoLobbyModalProps> = ({
                 <input
                   type="text"
                   value={joinCode}
-                  onChange={(e) => setJoinCode(e.target.value.trim())}
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  onChange={(e) => setJoinCode(e.target.value)}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter' && joinCode) onJoinRoom(joinCode);
+                    if (e.key === 'Enter' && joinCode.trim()) onJoinRoom(joinCode.trim());
                   }}
-                  placeholder="delta-4821"
+                  placeholder="delta-4821 or paste invite link"
                   className="flex-1 px-3 py-2.5 cs-surface-alt border-[3px] border-black font-mono text-sm font-bold cs-text placeholder:opacity-45 focus:outline-none"
                 />
                 <button
                   type="button"
-                  disabled={!joinCode || connectionStatus === 'connecting'}
-                  onClick={() => onJoinRoom(joinCode)}
+                  disabled={!joinCode.trim() || connectionStatus === 'connecting'}
+                  onClick={() => onJoinRoom(joinCode.trim())}
                   className="comic-btn px-5 py-2.5 bg-[#00c2ff] text-[#111111] font-comic text-xl tracking-wider uppercase"
                 >
                   JOIN!

@@ -21,12 +21,16 @@ export class UnoCloudClient {
   private pingTimer: number | null = null;
   private closed = false;
 
+  public readonly roomId: string;
+
   constructor(
-    public readonly roomId: string,
+    roomId: string,
     private readonly baseUrl: string,
     private profile: LocalProfile,
     private readonly callbacks: UnoCloudCallbacks
-  ) {}
+  ) {
+    this.roomId = roomId.trim().toLowerCase();
+  }
 
   updateProfile(next: LocalProfile): void {
     this.profile = { ...next };
@@ -40,7 +44,7 @@ export class UnoCloudClient {
     return this.baseUrl.replace(/^https:/i, 'wss:').replace(/^http:/i, 'ws:');
   }
 
-  async connect(isCreator: boolean): Promise<{ ok: boolean; reason?: 'not_found' | 'unreachable' }> {
+  async connect(isCreator: boolean): Promise<{ ok: boolean; reason?: 'not_found' | 'unreachable' | 'aborted' }> {
     if (!this.baseUrl) return { ok: false, reason: 'unreachable' };
     this.callbacks.onStatusChange?.('connecting', 0);
 
@@ -49,6 +53,7 @@ export class UnoCloudClient {
         const res = await fetch(
           `${this.toHttpBase()}/uno/room/${encodeURIComponent(this.roomId)}?create=0`
         );
+        if (this.closed) return { ok: false, reason: 'aborted' };
         if (res.status === 404) {
           this.callbacks.onStatusChange?.('idle', 0);
           return { ok: false, reason: 'not_found' };
@@ -58,10 +63,13 @@ export class UnoCloudClient {
           return { ok: false, reason: 'unreachable' };
         }
       } catch {
+        if (this.closed) return { ok: false, reason: 'aborted' };
         this.callbacks.onStatusChange?.('error', 0);
         return { ok: false, reason: 'unreachable' };
       }
     }
+
+    if (this.closed) return { ok: false, reason: 'aborted' };
 
     return new Promise((resolve) => {
       let settled = false;
