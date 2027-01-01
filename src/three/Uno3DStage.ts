@@ -64,6 +64,7 @@ interface FlyingCardAnim {
   duration: number;
   slideFraction?: number; // portion of duration spent sliding flat on table after landing
   spinY: number;
+  keepOnDiscard?: boolean; // park on discardPileGroup on arrival so it NEVER flickers/disappears!
 }
 
 interface SeatShakeAnim {
@@ -227,14 +228,10 @@ export class Uno3DStage {
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.target.copy(this.defaultCamTarget);
-    this.controls.enableDamping = true;
-    this.controls.dampingFactor = 0.08;
-    this.controls.minDistance = 6.2;
-    this.controls.maxDistance = 16.0;
-    this.controls.minPolarAngle = 0.32;
-    this.controls.maxPolarAngle = Math.PI * 0.44;
-    this.controls.minAzimuthAngle = -Math.PI * 0.38;
-    this.controls.maxAzimuthAngle = Math.PI * 0.38;
+    // Fixed tabletop camera — no dragging/zooming orbit in CardSlop
+    this.controls.enabled = false;
+    this.controls.enableRotate = false;
+    this.controls.enableZoom = false;
     this.controls.enablePan = false;
     this.controls.update();
 
@@ -732,6 +729,7 @@ export class Uno3DStage {
       duration,
       slideFraction: 0.32,
       spinY,
+      keepOnDiscard: faceUp && card !== null,
     });
   }
 
@@ -850,6 +848,7 @@ export class Uno3DStage {
       duration: 0.34,
       slideFraction: 0.28,
       spinY: (Math.random() - 0.5) * 0.28,
+      keepOnDiscard: true,
     });
     this.isMyTurn = false;
     this.canDrawNow = false;
@@ -1421,12 +1420,13 @@ export class Uno3DStage {
     const n = opponents.length;
     if (n === 0) return;
 
-    // Wide arc around the entire round table so 6–8 players NEVER pile into a wall!
+    // Seat opponents CLOCKWISE around the table: You (bottom) -> Left (1.5π) -> Top (π) -> Right (0.5π) -> You!
+    // Matches direction === 1 (CW) arrows and turn order seamlessly.
     const arcRadius = n >= 6 ? 4.95 : n >= 4 ? 4.6 : 4.0;
     const minAngle =
-      n === 1 ? Math.PI : n === 2 ? Math.PI * 0.78 : n <= 4 ? Math.PI * 0.62 : Math.PI * 0.5;
-    const maxAngle =
       n === 1 ? Math.PI : n === 2 ? Math.PI * 1.22 : n <= 4 ? Math.PI * 1.38 : Math.PI * 1.5;
+    const maxAngle =
+      n === 1 ? Math.PI : n === 2 ? Math.PI * 0.78 : n <= 4 ? Math.PI * 0.62 : Math.PI * 0.5;
 
     const cardScale = n >= 6 ? 0.54 : n >= 4 ? 0.64 : 0.74;
     const maxVisibleCards = n >= 6 ? 5 : n >= 4 ? 7 : 9;
@@ -1620,7 +1620,7 @@ export class Uno3DStage {
     }
 
     this.hoveredDraw = false;
-    this.renderer.domElement.style.cursor = 'grab';
+    this.renderer.domElement.style.cursor = 'default';
   }
 
   private handlePointerMove = (e: PointerEvent): void => {
@@ -1755,7 +1755,18 @@ export class Uno3DStage {
 
       if (rawT >= 1) {
         this.fxGroup.remove(fc.obj);
-        this.disposeObjectTree(fc.obj);
+        if (fc.keepOnDiscard) {
+          // Park directly on discardPileGroup at its exact resting local offset so it NEVER disappears/flickers!
+          fc.obj.position.set(
+            fc.end.x - DISCARD_PILE_POS.x,
+            fc.end.y - DISCARD_PILE_POS.y,
+            fc.end.z - DISCARD_PILE_POS.z
+          );
+          fc.obj.rotation.set(0, fc.endRot.y, 0);
+          this.discardPileGroup.add(fc.obj);
+        } else {
+          this.disposeObjectTree(fc.obj);
+        }
         this.flyingCards.splice(i, 1);
       }
     }

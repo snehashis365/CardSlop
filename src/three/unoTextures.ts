@@ -467,19 +467,20 @@ export class UnoTextureCache {
 
     const cx = size / 2;
     const cy = size / 2;
-    const r = 415;
+    const r = 412;
     ctx.strokeStyle = 'rgba(255,255,255,0.96)';
     ctx.fillStyle = '#ffffff';
     ctx.lineCap = 'round';
-    ctx.shadowColor = 'rgba(255,255,255,0.75)';
-    ctx.shadowBlur = 22;
+    ctx.shadowColor = 'rgba(255,255,255,0.72)';
+    ctx.shadowBlur = 20;
 
-    const arcCount = 3;
+    // Two clean, well-separated curved arrows (never overlap)
+    const arcCount = 2;
     for (let i = 0; i < arcCount; i++) {
       const base = (i * Math.PI * 2) / arcCount;
-      const start = base + 0.24;
-      const end = base + (Math.PI * 2) / arcCount - 0.36;
-      ctx.lineWidth = 34;
+      const start = base + 0.44;
+      const end = base + Math.PI - 0.5;
+      ctx.lineWidth = 36;
       ctx.beginPath();
       ctx.arc(cx, cy, r, start, end);
       ctx.stroke();
@@ -493,10 +494,10 @@ export class UnoTextureCache {
       ctx.translate(ax, ay);
       ctx.rotate(tangent);
       ctx.beginPath();
-      ctx.moveTo(64, 0);
-      ctx.lineTo(-28, -46);
+      ctx.moveTo(68, 0);
+      ctx.lineTo(-28, -48);
       ctx.lineTo(-10, 0);
-      ctx.lineTo(-28, 46);
+      ctx.lineTo(-28, 48);
       ctx.closePath();
       ctx.fill();
       ctx.restore();
