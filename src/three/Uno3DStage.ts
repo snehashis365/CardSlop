@@ -165,6 +165,11 @@ export class Uno3DStage {
 
   private handEntries: HandCardMesh[] = [];
   private seatPositions = new Map<string, THREE.Vector3>();
+  private seatPlateAnchors = new Map<string, THREE.Vector3>();
+  private seatPlateEls = new Map<string, HTMLElement>();
+  private projScratch = new THREE.Vector3();
+  private userZoom = 1.0;
+  private baseCamPos = new THREE.Vector3(0, 6.2, 9.6);
   private raycaster = new THREE.Raycaster();
   private pointer = new THREE.Vector2(-99, -99);
   private hoveredCardId: string | null = null;
@@ -215,8 +220,9 @@ export class Uno3DStage {
       alpha: false,
       powerPreference: 'high-performance',
     });
-    const isMobile = (container.clientWidth || 1024) < 768;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2));
+    // Render at full device Retina/OLED sharpness up to 2.5x DPR across phones & desktops
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.5));
+    this.textures.setMaxAnisotropy(this.renderer.capabilities.getMaxAnisotropy());
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -251,8 +257,8 @@ export class Uno3DStage {
     this.scene.environment = this.envTarget.texture;
     this.scene.environmentIntensity = 0.38;
 
-    // Comic Halftone Sunburst Arena backdrop (flat plane behind table, zero polar distortion!)
-    const skyGeo = new THREE.PlaneGeometry(58, 38);
+    // Oversized Comic Halftone Sunburst Arena backdrop — zero cut-off edges on ultrawide/landscape/zoom!
+    const skyGeo = new THREE.PlaneGeometry(140, 88);
     this.skyMat = new THREE.MeshBasicMaterial({
       map: this.textures.getSunburstBackdrop(this.currentTheme),
       color: '#ffffff',
@@ -261,7 +267,7 @@ export class Uno3DStage {
       toneMapped: false,
     });
     this.skyMesh = new THREE.Mesh(skyGeo, this.skyMat);
-    this.skyMesh.position.set(0, 1.5, -14);
+    this.skyMesh.position.set(0, 1.5, -18);
     this.skyMesh.lookAt(this.camera.position);
     this.scene.add(this.skyMesh);
 
@@ -655,40 +661,94 @@ export class Uno3DStage {
     }
   }
 
-  private adjustCameraForPlayerCount(totalPlayers: number): void {
-    const aspect = this.camera.aspect || 1.4;
-    const isPortrait = aspect < 0.85;
-    if (isPortrait) {
-      // Narrow phone portrait: pull back & center vertically so ALL 4-8 players + rim fit inside edges
-      if (totalPlayers >= 7) {
-        this.defaultCamPos.set(0, 11.4, 16.6);
-        this.defaultCamTarget.set(0, 0.35, -0.55);
-      } else if (totalPlayers >= 5) {
-        this.defaultCamPos.set(0, 10.6, 15.6);
-        this.defaultCamTarget.set(0, 0.35, -0.45);
-      } else if (totalPlayers === 4) {
-        this.defaultCamPos.set(0, 10.0, 14.8);
-        this.defaultCamTarget.set(0, 0.35, -0.35);
-      } else {
-        this.defaultCamPos.set(0, 9.0, 12.8);
-        this.defaultCamTarget.set(0, 0.45, -0.15);
-      }
-    } else {
-      const narrowExtra = aspect < 1.25 ? 1.5 : 0;
-      if (totalPlayers >= 7) {
-        this.defaultCamPos.set(0, 7.2 + narrowExtra * 0.45, 11.4 + narrowExtra);
-        this.defaultCamTarget.set(0, 0.55, 0.05);
-      } else if (totalPlayers >= 5) {
-        this.defaultCamPos.set(0, 6.5 + narrowExtra * 0.38, 10.2 + narrowExtra * 0.8);
-        this.defaultCamTarget.set(0, 0.55, 0.15);
-      } else {
-        this.defaultCamPos.set(0, 6.0, 9.4);
-        this.defaultCamTarget.set(0, 0.55, 0.25);
-      }
-    }
+  registerSeatPlateElement(playerId: string, el: HTMLElement | null): void {
+    if (el) this.seatPlateEls.set(playerId, el);
+    else this.seatPlateEls.delete(playerId);
+  }
+
+  setZoom(zoom: number): void {
+    this.userZoom = Math.min(1.45, Math.max(0.75, Number.isFinite(zoom) ? zoom : 1));
+    this.applyCameraFromZoom();
+  }
+
+  private applyCameraFromZoom(): void {
+    const offset = this.baseCamPos.clone().sub(this.defaultCamTarget);
+    offset.multiplyScalar(1 / this.userZoom);
+    this.defaultCamPos.copy(this.defaultCamTarget).add(offset);
     this.camera.position.copy(this.defaultCamPos);
     this.controls.target.copy(this.defaultCamTarget);
     this.controls.update();
+    this.updateSeatPlateProjections();
+  }
+
+  private updateSeatPlateProjections(): void {
+    if (this.seatPlateEls.size === 0) return;
+    const w = this.container.clientWidth;
+    const h = this.container.clientHeight;
+    if (w < 1 || h < 1) return;
+    const isPortrait = w / h < 0.85;
+    if (isPortrait) return; // Portrait uses docked responsive comic top rail in UnoTable3D
+
+    this.camera.updateMatrixWorld();
+    this.seatPlateAnchors.forEach((anchor, pid) => {
+      const el = this.seatPlateEls.get(pid);
+      if (!el) return;
+      this.projScratch.copy(anchor).project(this.camera);
+      const visible = this.projScratch.z < 1 && this.projScratch.z > -1;
+      if (!visible) {
+        el.style.opacity = '0';
+        return;
+      }
+      const sx = (this.projScratch.x * 0.5 + 0.5) * w;
+      const sy = (-this.projScratch.y * 0.5 + 0.5) * h;
+      const padX = 76;
+      const clampedX = Math.max(padX, Math.min(w - padX, sx));
+      const clampedY = Math.max(54, Math.min(h - 90, sy));
+      el.style.opacity = '1';
+      el.style.transform = `translate3d(${clampedX.toFixed(1)}px, ${clampedY.toFixed(1)}px, 0) translate(-50%, -100%)`;
+    });
+  }
+
+  private adjustCameraForPlayerCount(totalPlayers: number): void {
+    const aspect = this.camera.aspect || 1.4;
+    const isPortrait = aspect < 0.85;
+    const h = this.container.clientHeight || 800;
+    const isShortLandscape = !isPortrait && h < 520;
+
+    if (isPortrait) {
+      // Opponent badges live in the sharp docked top rail in portrait, so the 3D table zooms
+      // MUCH closer & steeper — filling the screen with zero wasted 45% sky gap!
+      const vFovRad = THREE.MathUtils.degToRad(this.camera.fov);
+      const tanHalfH = Math.tan(vFovRad / 2) * Math.max(0.35, aspect);
+      const neededHalfW = totalPlayers >= 6 ? 4.4 : totalPlayers >= 4 ? 4.0 : 3.5;
+      const distX = neededHalfW / tanHalfH;
+      const baseDist = Math.max(10.6, Math.min(16.2, distX * 0.78));
+      // Slightly steeper overhead angle so piles, cards, and hand read crisply
+      this.baseCamPos.set(0, baseDist * 0.74, baseDist * 0.82);
+      this.defaultCamTarget.set(0, 0.55, -0.3);
+    } else if (isShortLandscape) {
+      // Short mobile landscape: keep camera nicely framed between compact top HUD & hand
+      const narrowExtra = aspect < 1.65 ? 0.9 : 0;
+      this.baseCamPos.set(
+        0,
+        (totalPlayers >= 7 ? 7.0 : totalPlayers >= 5 ? 6.5 : 5.9) + narrowExtra * 0.3,
+        (totalPlayers >= 7 ? 11.4 : totalPlayers >= 5 ? 10.6 : 9.6) + narrowExtra
+      );
+      this.defaultCamTarget.set(0, 0.65, 0.15);
+    } else {
+      const narrowExtra = aspect < 1.25 ? 1.5 : 0;
+      if (totalPlayers >= 7) {
+        this.baseCamPos.set(0, 7.2 + narrowExtra * 0.45, 11.4 + narrowExtra);
+        this.defaultCamTarget.set(0, 0.55, 0.05);
+      } else if (totalPlayers >= 5) {
+        this.baseCamPos.set(0, 6.5 + narrowExtra * 0.38, 10.2 + narrowExtra * 0.8);
+        this.defaultCamTarget.set(0, 0.55, 0.15);
+      } else {
+        this.baseCamPos.set(0, 6.0, 9.4);
+        this.defaultCamTarget.set(0, 0.55, 0.25);
+      }
+    }
+    this.applyCameraFromZoom();
   }
 
   setTheme(theme: 'light' | 'dark'): void {
@@ -1536,6 +1596,7 @@ export class Uno3DStage {
   ): void {
     this.clearGroup(this.opponentsGroup);
     this.seatPositions.clear();
+    this.seatPlateAnchors.clear();
     this.opponentSeats.clear();
 
     const order = view.turnOrder.length > 0 ? view.turnOrder : view.players.map((p) => p.id);
@@ -1708,44 +1769,14 @@ export class Uno3DStage {
         seat.add(cardGroup);
       }
 
-      // Floating nameplate with subtle vertical stagger in 7–8P to guarantee zero overlap
-      const isSleeping = !opp.isBot && opp.connectionStatus !== 'connected';
-      const scoreText = view.rules.scoreTarget > 0 ? `${opp.score}p` : '';
-      const plateTex = this.textures.getNameplate(
-        opp.name,
-        opp.handCount,
-        opp.accentColor,
-        isActive,
-        unoState,
-        scoreText,
-        opp.isBot,
-        opp.avatarDataUrl,
-        isSleeping
-      );
-      const spriteMat = new THREE.SpriteMaterial({
-        map: plateTex,
-        transparent: true,
-        depthTest: false,
-        toneMapped: false,
-      });
-      const sprite = new THREE.Sprite(spriteMat);
-      sprite.scale.set(plateScaleX, plateScaleY, 1);
-      // Stagger nameplates vertically in portrait 4P+ and desktop 7P+ so ZERO plates collide
-      const staggerY = isPortrait
-        ? n === 3 && idx === 1
-          ? 0.58
-          : n >= 4 && idx % 2 === 1
-            ? 0.68
-            : 0
-        : n >= 6 && idx % 2 === 1
-          ? 0.34
-          : 0;
-      sprite.position.set(0, plateYBase + staggerY, 0.06);
-      seat.add(sprite);
+      // Store crisp HTML nameplate 3D world anchor (projected directly to DOM in landscape/desktop — zero WebGL blur!)
+      const anchorY = plateYBase + (n >= 6 && idx % 2 === 1 ? 0.32 : 0) - 0.12;
+      this.seatPlateAnchors.set(opp.id, new THREE.Vector3(sx, anchorY, sz));
 
       this.opponentSeats.set(opp.id, seat);
       this.opponentsGroup.add(seat);
     });
+    this.updateSeatPlateProjections();
   }
 
   private rebuildHand(view: UnoClientView, selectedWildCardId: string | null): void {
@@ -1882,8 +1913,9 @@ export class Uno3DStage {
     const h = Math.max(1, this.container.clientHeight);
     const aspect = w / h;
     this.camera.aspect = aspect;
-    this.camera.fov = w < 640 ? (aspect < 0.6 ? 62 : 58) : h < 500 ? 40 : 44;
+    this.camera.fov = w < 640 ? (aspect < 0.6 ? 56 : 52) : h < 520 ? 42 : 44;
     this.camera.updateProjectionMatrix();
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.5));
     this.renderer.setSize(w, h);
     if (this.displayedView) {
       this.adjustCameraForPlayerCount(this.displayedView.players.length);
@@ -2111,6 +2143,7 @@ export class Uno3DStage {
     }
 
     this.controls.update();
+    this.updateSeatPlateProjections();
     this.renderer.render(this.scene, this.camera);
   };
 

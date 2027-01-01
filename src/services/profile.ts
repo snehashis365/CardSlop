@@ -49,7 +49,7 @@ export function saveLocalProfile(profile: LocalProfile): void {
 }
 
 export async function compressAvatarFile(file: File): Promise<string> {
-  const size = 128;
+  const size = 256;
   const objectUrl = URL.createObjectURL(file);
   try {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
@@ -68,7 +68,7 @@ export async function compressAvatarFile(file: File): Promise<string> {
     const offsetX = (size - drawW) / 2;
     const offsetY = (size - drawH) / 2;
     ctx.drawImage(img, offsetX, offsetY, drawW, drawH);
-    return canvas.toDataURL('image/jpeg', 0.72);
+    return canvas.toDataURL('image/jpeg', 0.82);
   } finally {
     URL.revokeObjectURL(objectUrl);
   }

@@ -18,6 +18,7 @@ export const UNO_3D_COLOR_DEEP: Record<UnoColor, string> = {
 
 const CARD_W = 256;
 const CARD_H = 384;
+const CARD_TEX_SCALE = 2; // 512x768 razor-sharp card textures on HiDPI phones & desktops
 
 function drawRoundedRect(
   ctx: CanvasRenderingContext2D,
@@ -108,10 +109,12 @@ function getCardKey(card: UnoCard): string {
   return card.kind === 'number' ? `n-${card.color}-${card.value ?? 0}` : `${card.color}-${card.kind}`;
 }
 
-function configureColorTex(canvas: HTMLCanvasElement, anisotropy = 4): THREE.CanvasTexture {
+let maxGlobalAnisotropy = 8;
+
+function configureColorTex(canvas: HTMLCanvasElement, anisotropy = 8): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = anisotropy;
+  tex.anisotropy = Math.min(maxGlobalAnisotropy, anisotropy);
   return tex;
 }
 
@@ -131,6 +134,10 @@ export class UnoTextureCache {
   private nameplates = new Map<string, THREE.CanvasTexture>();
   private onAvatarLoaded?: () => void;
 
+  setMaxAnisotropy(value: number): void {
+    maxGlobalAnisotropy = Math.max(1, value);
+  }
+
   setAvatarLoadCallback(cb: () => void): void {
     this.onAvatarLoaded = cb;
   }
@@ -141,9 +148,10 @@ export class UnoTextureCache {
     if (existing) return existing;
 
     const canvas = document.createElement('canvas');
-    canvas.width = CARD_W;
-    canvas.height = CARD_H;
+    canvas.width = CARD_W * CARD_TEX_SCALE;
+    canvas.height = CARD_H * CARD_TEX_SCALE;
     const ctx = canvas.getContext('2d')!;
+    ctx.scale(CARD_TEX_SCALE, CARD_TEX_SCALE);
 
     // Transparent canvas so rounded corners are crisp with ZERO rectangular bleed
     ctx.clearRect(0, 0, CARD_W, CARD_H);
@@ -291,7 +299,7 @@ export class UnoTextureCache {
 
     ctx.restore();
 
-    const tex = configureColorTex(canvas, 8);
+    const tex = configureColorTex(canvas, 16);
     this.faceCache.set(key, tex);
     return tex;
   }
@@ -300,9 +308,10 @@ export class UnoTextureCache {
     if (this.backTex) return this.backTex;
 
     const canvas = document.createElement('canvas');
-    canvas.width = CARD_W;
-    canvas.height = CARD_H;
+    canvas.width = CARD_W * CARD_TEX_SCALE;
+    canvas.height = CARD_H * CARD_TEX_SCALE;
     const ctx = canvas.getContext('2d')!;
+    ctx.scale(CARD_TEX_SCALE, CARD_TEX_SCALE);
 
     ctx.clearRect(0, 0, CARD_W, CARD_H);
 

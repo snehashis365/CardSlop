@@ -13,6 +13,7 @@ import {
   Volume2,
   VolumeX,
   X,
+  ZoomIn,
 } from 'lucide-react';
 import type { EventSoundSlot } from '../../game/soundboardData';
 import { triggerHaptic } from '../../services/haptics';
@@ -91,9 +92,23 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
   const [isAnimating, setIsAnimating] = useState(false);
   const [pickingWildCardId, setPickingWildCardId] = useState<string | null>(null);
   const [showSoundboard, setShowSoundboard] = useState(false);
+  const [showZoom, setShowZoom] = useState(false);
+  const [zoom, setZoom] = useState(() => {
+    try {
+      const saved = Number(window.localStorage.getItem('cardslop_zoom_v1'));
+      if (Number.isFinite(saved) && saved >= 0.75 && saved <= 1.45) return saved;
+    } catch {
+      // ignore storage errors
+    }
+    return 1.0;
+  });
+  const [isPortrait, setIsPortrait] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth / Math.max(1, window.innerHeight) < 0.85 : false
+  );
   const [copiedCode, setCopiedCode] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const lastPacketSeqRef = useRef(-1);
+  const plateRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const colorPickerOpenedAtRef = useRef(0);
   const wasColorPickerOpenRef = useRef(false);
 
@@ -206,6 +221,27 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
   }, [theme]);
 
   useEffect(() => {
+    stageRef.current?.setZoom(zoom);
+    try {
+      window.localStorage.setItem('cardslop_zoom_v1', String(zoom));
+    } catch {
+      // ignore storage errors
+    }
+  }, [zoom]);
+
+  useEffect(() => {
+    const onResize = () => {
+      setIsPortrait(window.innerWidth / Math.max(1, window.innerHeight) < 0.85);
+    };
+    window.addEventListener('resize', onResize);
+    window.addEventListener('orientationchange', onResize);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('orientationchange', onResize);
+    };
+  }, []);
+
+  useEffect(() => {
     if (!state.turnDeadline) return;
     const t = window.setInterval(() => setNowMs(Date.now()), 500);
     return () => window.clearInterval(t);
@@ -282,16 +318,142 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
 
   const activeHex = UNO_COLOR_HEX[view.activeColor];
 
+  // Ordered opponents matching clockwise table seating
+  const orderedIds = (() => {
+    const order = view.turnOrder.length > 0 ? view.turnOrder : view.players.map((p) => p.id);
+    const myIdx = order.indexOf(viewerId);
+    return myIdx === -1 ? order : [...order.slice(myIdx + 1), ...order.slice(0, myIdx)];
+  })();
+  const opponents = orderedIds
+    .map((id) => view.players.find((p) => p.id === id))
+    .filter((p): p is NonNullable<typeof p> => Boolean(p && p.id !== viewerId));
+
+  const renderOpponentBadge = (opp: UnoClientView['players'][number], compact: boolean) => {
+    const isActive = opp.id === activePlayerId && view.phase === 'playing';
+    const isCatchable = !view.rules.autoUnoCatch && opp.id === view.unoCatchTargetId;
+    const isUno = opp.handCount === 1 && opp.saidUno;
+    const isSleeping = !opp.isBot && opp.connectionStatus !== 'connected';
+    const displayName = opp.isBot ? opp.name.replace(/\s*bot$/i, '') : opp.name;
+
+    return (
+      <div
+        key={opp.id}
+        ref={
+          !compact
+            ? (el) => {
+                plateRefs.current[opp.id] = el;
+                stageRef.current?.registerSeatPlateElement(opp.id, el);
+              }
+            : undefined
+        }
+        className={[
+          'relative border-[2.5px] border-black shadow-[3px_3px_0_#000] select-none transition-colors',
+          isCatchable
+            ? 'bg-[#ff2e2e] text-white'
+            : isSleeping
+              ? 'bg-[#d8d5e3] text-[#111111]'
+              : isActive
+                ? 'bg-[#ffe100] text-[#111111]'
+                : 'bg-[#fffdf2] text-[#111111]',
+          compact
+            ? 'flex items-center gap-1.5 px-1.5 py-1 min-w-0'
+            : 'fixed top-0 left-0 z-20 flex items-center gap-2 px-2 py-1.5 pointer-events-none will-change-transform',
+        ].join(' ')}
+        style={
+          compact
+            ? undefined
+            : {
+                maxWidth: '210px',
+                opacity: 0,
+              }
+        }
+      >
+        {/* Crisp real <img> avatar (full native Retina sharpness!) */}
+        <div
+          className={[
+            'shrink-0 border-2 border-black shadow-[1.5px_1.5px_0_#000] flex items-center justify-center font-comic text-white overflow-hidden',
+            compact ? 'w-7 h-7 text-sm' : 'w-9 h-9 text-base',
+          ].join(' ')}
+          style={{ background: opp.accentColor }}
+        >
+          {opp.avatarDataUrl ? (
+            <img
+              src={opp.avatarDataUrl}
+              alt=""
+              className="w-full h-full object-cover"
+              draggable={false}
+            />
+          ) : (
+            opp.name.slice(0, 2).toUpperCase()
+          )}
+        </div>
+
+        <div className="min-w-0 flex-1 leading-none">
+          <div className="flex items-center gap-1 min-w-0">
+            <span
+              className={[
+                'font-comic uppercase truncate',
+                compact ? 'text-[13px]' : 'text-base',
+              ].join(' ')}
+              title={opp.name}
+            >
+              {displayName}
+            </span>
+            {opp.isBot && (
+              <span className="font-mono text-[8px] font-bold bg-[#111111] text-[#ffe100] px-1 py-0.5 shrink-0">
+                BOT
+              </span>
+            )}
+          </div>
+          <div
+            className={[
+              'font-mono font-bold tabular-nums mt-0.5',
+              compact ? 'text-[9px]' : 'text-[10px]',
+              isCatchable ? 'text-[#ffe100]' : 'text-[#111111]/80',
+            ].join(' ')}
+          >
+            {opp.handCount} {opp.handCount === 1 ? 'CARD' : 'CARDS'}
+            {view.rules.scoreTarget > 0 ? ` · ${opp.score}P` : ''}
+          </div>
+        </div>
+
+        {/* Tilted UNO! / CATCH! / ZZZ... comic stamps */}
+        {isCatchable && (
+          <span className="absolute -top-2.5 -right-1.5 rotate-6 bg-[#ffe100] text-[#c81414] border-2 border-black shadow-[2px_2px_0_#000] font-comic text-[11px] px-1.5 leading-tight">
+            CATCH!
+          </span>
+        )}
+        {!isCatchable && isUno && (
+          <span className="absolute -top-2.5 -right-1.5 -rotate-6 bg-[#ffe100] text-[#c81414] border-2 border-black shadow-[2px_2px_0_#000] font-comic text-[11px] px-1.5 leading-tight">
+            UNO!
+          </span>
+        )}
+        {isSleeping && (
+          <span className="absolute -top-2.5 -right-1.5 rotate-6 bg-[#00c2ff] text-[#111111] border-2 border-black shadow-[2px_2px_0_#000] font-comic text-[11px] px-1.5 leading-tight animate-pulse">
+            ZZZ...
+          </span>
+        )}
+      </div>
+    );
+  };
+
   return (
-    <div className="relative w-full h-full overflow-hidden bg-[#11151d] select-none">
+    <div className="relative w-full h-full overflow-hidden comic-bg select-none">
       {/* Fullscreen Three.js Canvas */}
       <div ref={mountRef} className="absolute inset-0 z-0" style={{ touchAction: 'none' }} />
 
-      {/* Top HUD Bar (Comic Book / Pop-Brutalist Slam, safe-area aware, fits 360px+) */}
+      {/* Landscape / Desktop: live 3D-projected crisp HTML comic nameplates */}
+      {!isPortrait && (
+        <div className="absolute inset-0 z-10 pointer-events-none overflow-hidden">
+          {opponents.map((opp) => renderOpponentBadge(opp, false))}
+        </div>
+      )}
+
+      {/* Top HUD Bar (compact on short landscape so table has maximum room!) */}
       <header
-        className="relative z-30 flex items-center justify-between gap-1.5 px-2 sm:px-5 py-2 pointer-events-none"
+        className="relative z-30 flex items-center justify-between gap-1.5 px-2 sm:px-5 py-1.5 [@media(max-height:520px)]:py-1 pointer-events-none"
         style={{
-          paddingTop: 'max(0.5rem, env(safe-area-inset-top))',
+          paddingTop: 'max(0.4rem, env(safe-area-inset-top))',
           paddingLeft: 'max(0.5rem, env(safe-area-inset-left))',
           paddingRight: 'max(0.5rem, env(safe-area-inset-right))',
         }}
@@ -300,15 +462,15 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
           <button
             type="button"
             onClick={onLeave}
-            className="comic-btn flex items-center gap-1.5 px-2.5 sm:px-3 py-2 min-h-[40px] min-w-[40px] justify-center cs-surface cs-text font-comic text-base uppercase leading-none shrink-0"
+            className="comic-btn flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 min-h-[38px] min-w-[38px] [@media(max-height:520px)]:min-h-[34px] [@media(max-height:520px)]:min-w-[34px] [@media(max-height:520px)]:p-1.5 justify-center cs-surface cs-text font-comic text-base uppercase leading-none shrink-0"
             aria-label="Leave room"
           >
             <Home size={15} strokeWidth={2.5} />
-            <span className="hidden sm:inline">Leave</span>
+            <span className="hidden sm:inline [@media(max-height:520px)]:hidden">Leave</span>
           </button>
 
           <div className="flex items-center gap-1 sm:gap-1.5 min-w-0">
-            <span className="hidden sm:inline-block -skew-x-12 comic-panel-sm bg-[#c81414] px-2.5 py-1 shrink-0">
+            <span className="hidden sm:inline-block [@media(max-height:520px)]:hidden -skew-x-12 comic-panel-sm bg-[#c81414] px-2.5 py-1 shrink-0">
               <span className="block skew-x-12 font-comic text-base sm:text-xl leading-none text-[#ffe100] drop-shadow-[2px_2px_0_#111111]">
                 CardSlop
               </span>
@@ -316,17 +478,17 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
             <button
               type="button"
               onClick={copyRoomLink}
-              className="comic-btn flex items-center gap-1 px-2 sm:px-2.5 py-2 min-h-[40px] bg-[#ffe100] text-[#111111] text-[10px] sm:text-[11px] font-mono font-bold uppercase leading-none shrink-0"
+              className="comic-btn flex items-center gap-1 px-2 sm:px-2.5 py-1.5 min-h-[38px] [@media(max-height:520px)]:min-h-[34px] [@media(max-height:520px)]:py-1 bg-[#ffe100] text-[#111111] text-[10px] sm:text-[11px] font-mono font-bold uppercase leading-none shrink-0"
               title="Copy invite link"
             >
               <span className="hidden sm:inline">#{view.roomId}</span>
-              <span className="sm:hidden max-w-[78px] truncate">{view.roomId}</span>
+              <span className="sm:hidden max-w-[82px] truncate">{view.roomId}</span>
               {copiedCode ? <Check size={12} strokeWidth={3} className="text-emerald-800 shrink-0" /> : <Copy size={12} strokeWidth={2.5} className="shrink-0" />}
             </button>
           </div>
 
           <span
-            className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 comic-panel-sm cs-surface text-[11px] font-black uppercase tracking-wider cs-text leading-none shrink-0"
+            className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 [@media(max-height:520px)]:py-1 comic-panel-sm cs-surface text-[11px] font-black uppercase tracking-wider cs-text leading-none shrink-0"
           >
             <span
               className="w-3 h-3 border-2 border-black"
@@ -339,11 +501,27 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
         <div className="flex items-center gap-1 sm:gap-2 pointer-events-auto shrink-0">
           <button
             type="button"
+            onClick={() => {
+              setShowZoom((v) => !v);
+              setShowSoundboard(false);
+            }}
+            className={[
+              'comic-btn p-2 min-w-[38px] min-h-[38px] [@media(max-height:520px)]:min-w-[34px] [@media(max-height:520px)]:min-h-[34px] [@media(max-height:520px)]:p-1.5 flex items-center justify-center',
+              showZoom ? 'bg-[#ffe100] text-[#111111]' : 'cs-surface cs-text',
+            ].join(' ')}
+            title="Zoom camera"
+            aria-label="Zoom camera"
+          >
+            <ZoomIn size={16} strokeWidth={2.5} />
+          </button>
+
+          <button
+            type="button"
             onClick={(e) => {
               const r = e.currentTarget.getBoundingClientRect();
               onToggleTheme({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
             }}
-            className="comic-btn p-2 min-w-[40px] min-h-[40px] flex items-center justify-center cs-surface"
+            className="comic-btn p-2 min-w-[38px] min-h-[38px] [@media(max-height:520px)]:min-w-[34px] [@media(max-height:520px)]:min-h-[34px] [@media(max-height:520px)]:p-1.5 flex items-center justify-center cs-surface"
             title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
             aria-label="Toggle light or dark theme"
           >
@@ -356,9 +534,12 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
 
           <button
             type="button"
-            onClick={() => setShowSoundboard((v) => !v)}
+            onClick={() => {
+              setShowSoundboard((v) => !v);
+              setShowZoom(false);
+            }}
             className={[
-              'comic-btn p-2 min-w-[40px] min-h-[40px] flex items-center justify-center',
+              'comic-btn p-2 min-w-[38px] min-h-[38px] [@media(max-height:520px)]:min-w-[34px] [@media(max-height:520px)]:min-h-[34px] [@media(max-height:520px)]:p-1.5 flex items-center justify-center',
               showSoundboard ? 'bg-[#ffe100] text-[#111111]' : 'cs-surface cs-text',
             ].join(' ')}
             title="Soundboard"
@@ -371,7 +552,7 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
             type="button"
             onClick={onToggleMute}
             className={[
-              'comic-btn p-2 min-w-[40px] min-h-[40px] flex items-center justify-center',
+              'comic-btn p-2 min-w-[38px] min-h-[38px] [@media(max-height:520px)]:min-w-[34px] [@media(max-height:520px)]:min-h-[34px] [@media(max-height:520px)]:p-1.5 flex items-center justify-center',
               muted ? 'bg-[#ff2e2e] text-white' : 'cs-surface cs-text',
             ].join(' ')}
             title={muted ? 'Unmute audio' : 'Mute audio'}
@@ -397,6 +578,68 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
           </span>
         </div>
       </header>
+
+      {/* Portrait phone: crisp docked comic opponent rail directly under top HUD */}
+      {isPortrait && opponents.length > 0 && (
+        <div
+          className="relative z-20 px-2 pt-1 pointer-events-none"
+          style={{
+            paddingLeft: 'max(0.5rem, env(safe-area-inset-left))',
+            paddingRight: 'max(0.5rem, env(safe-area-inset-right))',
+          }}
+        >
+          <div
+            className={[
+              'grid gap-1.5',
+              opponents.length <= 2
+                ? 'grid-cols-2'
+                : opponents.length === 3
+                  ? 'grid-cols-3'
+                  : opponents.length === 4
+                    ? 'grid-cols-2'
+                    : 'grid-cols-3',
+            ].join(' ')}
+          >
+            {opponents.map((opp) => renderOpponentBadge(opp, true))}
+          </div>
+        </div>
+      )}
+
+      {/* Zoom Slider Popover */}
+      {showZoom && (
+        <div className="fixed right-3 top-14 [@media(max-height:520px)]:top-12 z-40 w-64 comic-panel cs-surface p-3 space-y-2 vp-modal-in">
+          <div className="flex items-center justify-between">
+            <span className="font-comic text-lg leading-none cs-text">CAMERA ZOOM</span>
+            <div className="flex items-center gap-1.5">
+              <span className="font-mono text-[11px] font-bold bg-[#ffe100] text-[#111111] border-2 border-black px-1.5 py-0.5 tabular-nums">
+                {zoom.toFixed(2)}×
+              </span>
+              <button
+                type="button"
+                onClick={() => setZoom(1)}
+                className="comic-btn px-2 py-0.5 cs-surface-alt cs-text font-mono text-[10px] font-bold uppercase"
+              >
+                Reset
+              </button>
+            </div>
+          </div>
+          <input
+            type="range"
+            min={0.75}
+            max={1.45}
+            step={0.05}
+            value={zoom}
+            onChange={(e) => setZoom(Number(e.target.value))}
+            className="comic-slider w-full"
+            style={{ '--slider-pct': `${((zoom - 0.75) / 0.7) * 100}%` } as React.CSSProperties}
+          />
+          <div className="flex justify-between font-mono text-[9px] font-bold uppercase cs-muted">
+            <span>0.75× Wide</span>
+            <span>1.0×</span>
+            <span>1.45× Close</span>
+          </div>
+        </div>
+      )}
 
       {/* Soundboard popover */}
       <UnoSoundboardPane
@@ -518,7 +761,7 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
           )}
 
           {!isMyTurn && !isAnimating && activePlayerId && view.phase === 'playing' && (
-            <div className="comic-panel-sm px-4 py-2 cs-surface cs-text text-xs font-extrabold uppercase tracking-wide">
+            <div className="comic-panel-sm px-3 py-1.5 [@media(max-height:520px)]:px-2.5 [@media(max-height:520px)]:py-1 cs-surface cs-text text-xs [@media(max-height:520px)]:text-[10px] font-extrabold uppercase tracking-wide whitespace-nowrap">
               <span className="bg-[#ffe100] text-[#111111] px-1.5 py-0.5 border-2 border-black mr-1.5">
                 {view.players.find((p) => p.id === activePlayerId)?.name ?? 'Player'}
               </span>
