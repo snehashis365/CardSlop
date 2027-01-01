@@ -378,6 +378,7 @@ export class Uno3DStage {
     this.resizeObs = new ResizeObserver(() => this.handleResize());
     this.resizeObs.observe(container);
 
+    this.renderer.domElement.style.touchAction = 'none';
     this.renderer.domElement.addEventListener('pointermove', this.handlePointerMove);
     this.renderer.domElement.addEventListener('pointerdown', this.handlePointerDown);
     this.renderer.domElement.addEventListener('pointerup', this.handlePointerUp);
@@ -1641,7 +1642,8 @@ export class Uno3DStage {
     if (this.activeStep) return;
     const dx = e.clientX - this.pointerDownPos.x;
     const dy = e.clientY - this.pointerDownPos.y;
-    if (dx * dx + dy * dy > 36) return;
+    // Generous 20px slop so mobile finger taps aren't dropped
+    if (dx * dx + dy * dy > 400) return;
 
     this.handlePointerMove(e);
     if (this.hoveredCardId) {

@@ -266,47 +266,48 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
   return (
     <div className="relative w-full h-full overflow-hidden bg-[#11151d] select-none">
       {/* Fullscreen Three.js Canvas */}
-      <div ref={mountRef} className="absolute inset-0" />
+      <div ref={mountRef} className="absolute inset-0 z-0" style={{ touchAction: 'none' }} />
 
-      {/* Top HUD Bar (Comic Book / Pop-Brutalist Slam, safe-area aware) */}
+      {/* Top HUD Bar (Comic Book / Pop-Brutalist Slam, safe-area aware, fits 360px+) */}
       <header
-        className="relative z-20 flex items-center justify-between px-3 sm:px-5 py-2 pointer-events-none"
+        className="relative z-30 flex items-center justify-between gap-1.5 px-2 sm:px-5 py-2 pointer-events-none"
         style={{
           paddingTop: 'max(0.5rem, env(safe-area-inset-top))',
-          paddingLeft: 'max(0.75rem, env(safe-area-inset-left))',
-          paddingRight: 'max(0.75rem, env(safe-area-inset-right))',
+          paddingLeft: 'max(0.5rem, env(safe-area-inset-left))',
+          paddingRight: 'max(0.5rem, env(safe-area-inset-right))',
         }}
       >
-        <div className="flex items-center gap-2 pointer-events-auto">
+        <div className="flex items-center gap-1.5 sm:gap-2 pointer-events-auto min-w-0">
           <button
             type="button"
             onClick={onLeave}
-            className="comic-btn flex items-center gap-1.5 px-3 py-2 cs-surface cs-text font-comic text-base uppercase leading-none"
+            className="comic-btn flex items-center gap-1.5 px-2.5 sm:px-3 py-2 min-h-[40px] min-w-[40px] justify-center cs-surface cs-text font-comic text-base uppercase leading-none shrink-0"
+            aria-label="Leave room"
           >
             <Home size={15} strokeWidth={2.5} />
             <span className="hidden sm:inline">Leave</span>
           </button>
 
-          <div className="flex items-center gap-1.5">
-            <span className="inline-block -skew-x-12 comic-panel-sm bg-[#c81414] px-2.5 py-1">
-              <span className="block skew-x-12 font-comic text-lg sm:text-xl leading-none text-[#ffe100] drop-shadow-[2px_2px_0_#111111]">
+          <div className="flex items-center gap-1 sm:gap-1.5 min-w-0">
+            <span className="hidden sm:inline-block -skew-x-12 comic-panel-sm bg-[#c81414] px-2.5 py-1 shrink-0">
+              <span className="block skew-x-12 font-comic text-base sm:text-xl leading-none text-[#ffe100] drop-shadow-[2px_2px_0_#111111]">
                 CardSlop
               </span>
             </span>
             <button
               type="button"
               onClick={copyRoomLink}
-              className="comic-btn flex items-center gap-1 px-2.5 py-1.5 bg-[#ffe100] text-[#111111] text-[11px] font-mono font-bold uppercase leading-none"
+              className="comic-btn flex items-center gap-1 px-2 sm:px-2.5 py-2 min-h-[40px] bg-[#ffe100] text-[#111111] text-[10px] sm:text-[11px] font-mono font-bold uppercase leading-none shrink-0"
               title="Copy invite link"
             >
               <span className="hidden sm:inline">#{view.roomId}</span>
-              <span className="sm:hidden">{view.roomId}</span>
-              {copiedCode ? <Check size={12} strokeWidth={3} className="text-emerald-800" /> : <Copy size={12} strokeWidth={2.5} />}
+              <span className="sm:hidden max-w-[78px] truncate">{view.roomId}</span>
+              {copiedCode ? <Check size={12} strokeWidth={3} className="text-emerald-800 shrink-0" /> : <Copy size={12} strokeWidth={2.5} className="shrink-0" />}
             </button>
           </div>
 
           <span
-            className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 comic-panel-sm cs-surface text-[11px] font-black uppercase tracking-wider cs-text leading-none"
+            className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 comic-panel-sm cs-surface text-[11px] font-black uppercase tracking-wider cs-text leading-none shrink-0"
           >
             <span
               className="w-3 h-3 border-2 border-black"
@@ -316,21 +317,21 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5 sm:gap-2 pointer-events-auto">
+        <div className="flex items-center gap-1 sm:gap-2 pointer-events-auto shrink-0">
           <button
             type="button"
             onClick={(e) => {
               const r = e.currentTarget.getBoundingClientRect();
               onToggleTheme({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
             }}
-            className="comic-btn p-2.5 min-w-[42px] min-h-[42px] flex items-center justify-center cs-surface"
+            className="comic-btn p-2 min-w-[40px] min-h-[40px] flex items-center justify-center cs-surface"
             title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
             aria-label="Toggle light or dark theme"
           >
             {theme === 'dark' ? (
-              <Sun size={17} strokeWidth={2.5} className="text-[#ffe100]" />
+              <Sun size={16} strokeWidth={2.5} className="text-[#ffe100]" />
             ) : (
-              <Moon size={17} strokeWidth={2.5} className="text-[#111111]" />
+              <Moon size={16} strokeWidth={2.5} className="text-[#111111]" />
             )}
           </button>
 
@@ -338,24 +339,26 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
             type="button"
             onClick={() => setShowSoundboard((v) => !v)}
             className={[
-              'comic-btn p-2.5 min-w-[42px] min-h-[42px] flex items-center justify-center',
+              'comic-btn p-2 min-w-[40px] min-h-[40px] flex items-center justify-center',
               showSoundboard ? 'bg-[#ffe100] text-[#111111]' : 'cs-surface cs-text',
             ].join(' ')}
             title="Soundboard"
+            aria-label="Soundboard"
           >
-            <Volume2 size={17} strokeWidth={2.5} />
+            <Volume2 size={16} strokeWidth={2.5} />
           </button>
 
           <button
             type="button"
             onClick={onToggleMute}
             className={[
-              'comic-btn p-2.5 min-w-[42px] min-h-[42px] flex items-center justify-center',
+              'comic-btn p-2 min-w-[40px] min-h-[40px] flex items-center justify-center',
               muted ? 'bg-[#ff2e2e] text-white' : 'cs-surface cs-text',
             ].join(' ')}
             title={muted ? 'Unmute audio' : 'Mute audio'}
+            aria-label={muted ? 'Unmute audio' : 'Mute audio'}
           >
-            {muted ? <VolumeX size={17} strokeWidth={2.5} /> : <Sparkles size={17} strokeWidth={2.5} />}
+            {muted ? <VolumeX size={16} strokeWidth={2.5} /> : <Sparkles size={16} strokeWidth={2.5} />}
           </button>
 
           <span
@@ -406,13 +409,13 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
 
       {/* Action Controls: centered bottom normally, bottom-right on short landscape screens */}
       <div
-        className="fixed bottom-0 left-1/2 -translate-x-1/2 [@media(max-height:520px)]:left-auto [@media(max-height:520px)]:right-3 [@media(max-height:520px)]:translate-x-0 z-20 flex items-center justify-center flex-wrap gap-2.5 px-3 pointer-events-none"
+        className="fixed bottom-0 inset-x-0 [@media(max-height:520px)]:left-auto [@media(max-height:520px)]:right-3 z-30 flex items-center justify-center [@media(max-height:520px)]:justify-end flex-wrap gap-2.5 px-3 pointer-events-none"
         style={{
           paddingBottom: 'max(0.85rem, env(safe-area-inset-bottom))',
           paddingRight: 'max(0.75rem, env(safe-area-inset-right))',
         }}
       >
-        <div className="flex items-center gap-2.5 pointer-events-auto">
+        <div className="flex items-center justify-center flex-wrap gap-2.5 pointer-events-auto">
           {isMyTurn && !view.drawnCardId && view.phase === 'playing' && !canChallenge && (
             <button
               type="button"

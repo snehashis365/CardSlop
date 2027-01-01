@@ -154,10 +154,15 @@
   box-shadow: 4px 4px 0px var(--cs-ink);
   transition: transform 80ms ease, box-shadow 80ms ease;
   cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
 }
-.comic-btn:hover:not(:disabled) {
-  transform: translate(-1px, -1px);
-  box-shadow: 5px 5px 0px var(--cs-ink);
+@media (hover: hover) and (pointer: fine) {
+  .comic-btn:hover:not(:disabled) {
+    transform: translate(-1px, -1px);
+    box-shadow: 5px 5px 0px var(--cs-ink);
+  }
 }
 .comic-btn:active:not(:disabled) {
   transform: translate(3px, 3px);
