@@ -58,8 +58,8 @@ export const UnoSoundboardPane: React.FC<UnoSoundboardPaneProps> = ({
   };
 
   return (
-    <div className="fixed right-3 top-14 z-40 w-[330px] max-w-[92vw] vp-modal-in">
-      <div className="rounded-2xl bg-[#181c24]/95 border border-white/15 shadow-2xl overflow-hidden backdrop-blur-md">
+    <div className="fixed right-3 top-14 [@media(max-height:520px)]:top-2 [@media(max-height:520px)]:bottom-2 z-40 w-[330px] max-w-[92vw] flex flex-col vp-modal-in">
+      <div className="rounded-2xl bg-[#181c24]/95 border border-white/15 shadow-2xl overflow-hidden backdrop-blur-md flex flex-col max-h-full">
         {/* Header */}
         <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-white/10">
           <div className="flex items-center gap-2">

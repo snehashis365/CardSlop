@@ -1,13 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
-  Box,
   Check,
   Copy,
   Home,
   Layers,
-  LayoutGrid,
-  RotateCcw,
   ShieldAlert,
   Sparkles,
   Trophy,
@@ -16,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import type { EventSoundSlot } from '../../game/soundboardData';
+import { triggerHaptic } from '../../services/haptics';
 import { Uno3DStage } from '../../three/Uno3DStage';
 import { UnoSoundboardPane } from './UnoSoundboardPane';
 import { soundEngine } from '../../services/audio';
@@ -50,7 +48,6 @@ interface UnoTable3DProps {
   onStepStart: (events: UnoLogEvent[]) => void;
   muted: boolean;
   onToggleMute: () => void;
-  onSwitchTo2D: () => void;
   onWebGLFallback: () => void;
   connectionStatus: string;
   latestToast: string | null;
@@ -77,7 +74,6 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
   onStepStart,
   muted,
   onToggleMute,
-  onSwitchTo2D,
   onWebGLFallback,
   connectionStatus,
   latestToast,
@@ -107,6 +103,7 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
             return;
           }
           // Launch immediately in 3D before server round-trip for instant tactile feel!
+          triggerHaptic('tap');
           stageRef.current?.playOptimisticCard(card);
           callbacksRef.current.onAction({
             type: 'PLAY_CARD',
@@ -238,6 +235,7 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
     }
     if (pickingWildCardId) {
       const card = view.myHand.find((c) => c.id === pickingWildCardId);
+      triggerHaptic('tap');
       if (card) stageRef.current?.playOptimisticCard(card);
       onAction({
         type: 'PLAY_CARD',
@@ -263,8 +261,15 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
       {/* Fullscreen Three.js Canvas */}
       <div ref={mountRef} className="absolute inset-0" />
 
-      {/* Top HUD Bar */}
-      <header className="relative z-20 flex items-center justify-between px-3 sm:px-5 py-2.5 pointer-events-none">
+      {/* Top HUD Bar (safe-area aware) */}
+      <header
+        className="relative z-20 flex items-center justify-between px-3 sm:px-5 py-2 pointer-events-none"
+        style={{
+          paddingTop: 'max(0.5rem, env(safe-area-inset-top))',
+          paddingLeft: 'max(0.75rem, env(safe-area-inset-left))',
+          paddingRight: 'max(0.75rem, env(safe-area-inset-right))',
+        }}
+      >
         <div className="flex items-center gap-2 pointer-events-auto">
           <button
             type="button"
@@ -298,53 +303,27 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2 pointer-events-auto">
-          {/* 3D / 2D Toggle */}
-          <div className="flex items-center p-0.5 rounded-lg bg-[#141820]/85 border border-white/12 backdrop-blur-md">
-            <button
-              type="button"
-              className="flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-bold bg-amber-400 text-slate-950"
-            >
-              <Box size={12} /> 3D
-            </button>
-            <button
-              type="button"
-              onClick={onSwitchTo2D}
-              className="flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold text-slate-300 hover:text-white transition"
-            >
-              <LayoutGrid size={12} /> 2D
-            </button>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => stageRef.current?.resetCamera()}
-            className="p-2 rounded-lg bg-[#141820]/85 hover:bg-[#1e2430] border border-white/12 text-slate-200 backdrop-blur-md transition"
-            title="Reset camera"
-          >
-            <RotateCcw size={14} />
-          </button>
-
           <button
             type="button"
             onClick={() => setShowSoundboard((v) => !v)}
             className={[
-              'p-2 rounded-lg border backdrop-blur-md transition',
+              'p-2.5 rounded-xl border backdrop-blur-md transition min-w-[40px] min-h-[40px] flex items-center justify-center',
               showSoundboard
                 ? 'bg-amber-500/25 border-amber-400/50 text-amber-200'
                 : 'bg-[#141820]/85 hover:bg-[#1e2430] border-white/12 text-slate-200',
             ].join(' ')}
             title="Soundboard"
           >
-            <Volume2 size={14} />
+            <Volume2 size={16} />
           </button>
 
           <button
             type="button"
             onClick={onToggleMute}
-            className="p-2 rounded-lg bg-[#141820]/85 hover:bg-[#1e2430] border border-white/12 text-slate-200 backdrop-blur-md transition"
+            className="p-2.5 rounded-xl bg-[#141820]/85 hover:bg-[#1e2430] border border-white/12 text-slate-200 backdrop-blur-md transition min-w-[40px] min-h-[40px] flex items-center justify-center"
             title={muted ? 'Unmute audio' : 'Mute audio'}
           >
-            {muted ? <VolumeX size={14} className="text-rose-400" /> : <Sparkles size={14} className="text-amber-300" />}
+            {muted ? <VolumeX size={16} className="text-rose-400" /> : <Sparkles size={16} className="text-amber-300" />}
           </button>
 
           <span
@@ -393,17 +372,26 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
         )}
       </div>
 
-      {/* Bottom Floating Controls (does not block 3D held hand) */}
-      <div className="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 flex items-center justify-center flex-wrap gap-2 px-3 pointer-events-none">
-        <div className="flex items-center gap-2 pointer-events-auto">
+      {/* Action Controls: centered bottom normally, bottom-right on short landscape screens */}
+      <div
+        className="fixed bottom-0 left-1/2 -translate-x-1/2 [@media(max-height:520px)]:left-auto [@media(max-height:520px)]:right-3 [@media(max-height:520px)]:translate-x-0 z-20 flex items-center justify-center flex-wrap gap-2.5 px-3 pointer-events-none"
+        style={{
+          paddingBottom: 'max(0.85rem, env(safe-area-inset-bottom))',
+          paddingRight: 'max(0.75rem, env(safe-area-inset-right))',
+        }}
+      >
+        <div className="flex items-center gap-2.5 pointer-events-auto">
           {isMyTurn && !view.drawnCardId && view.phase === 'playing' && !canChallenge && (
             <button
               type="button"
-              onClick={() => onAction({ type: 'DRAW_CARD', playerId: viewerId })}
-              className="px-4 py-1.5 rounded-full bg-[#181c24]/90 hover:bg-[#242b38] border border-amber-300/50 text-amber-200 text-xs font-bold backdrop-blur-md shadow-lg transition active:scale-95"
+              onClick={() => {
+                triggerHaptic('tap');
+                onAction({ type: 'DRAW_CARD', playerId: viewerId });
+              }}
+              className="min-h-[46px] px-6 py-2.5 rounded-full bg-[#181c24]/92 hover:bg-[#242b38] border-2 border-amber-300/60 text-amber-200 text-sm font-extrabold backdrop-blur-md shadow-xl transition active:scale-95"
             >
               {view.pendingDraw > 0 ? `Take +${view.pendingDraw}` : 'Draw Card'}
-              {remainingSec !== null && <span className="ml-1.5 tabular-nums opacity-80">{remainingSec}s</span>}
+              {remainingSec !== null && <span className="ml-2 tabular-nums opacity-85">{remainingSec}s</span>}
             </button>
           )}
 
@@ -411,15 +399,21 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
             <>
               <button
                 type="button"
-                onClick={() => onAction({ type: 'CHALLENGE_WILD4', playerId: viewerId })}
-                className="flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-xs font-black uppercase tracking-wide shadow-lg transition active:scale-95"
+                onClick={() => {
+                  triggerHaptic('heavy');
+                  onAction({ type: 'CHALLENGE_WILD4', playerId: viewerId });
+                }}
+                className="min-h-[46px] flex items-center gap-2 px-5 py-2.5 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-sm font-black uppercase tracking-wide shadow-xl transition active:scale-95"
               >
-                <ShieldAlert size={14} /> Challenge {view.pendingChallenge.offenderName}!
+                <ShieldAlert size={16} /> Challenge {view.pendingChallenge.offenderName}!
               </button>
               <button
                 type="button"
-                onClick={() => onAction({ type: 'ACCEPT_WILD4', playerId: viewerId })}
-                className="px-4 py-1.5 rounded-full bg-[#181c24]/90 hover:bg-white/15 text-white text-xs font-bold border border-white/20 backdrop-blur-md transition active:scale-95"
+                onClick={() => {
+                  triggerHaptic('tap');
+                  onAction({ type: 'ACCEPT_WILD4', playerId: viewerId });
+                }}
+                className="min-h-[46px] px-5 py-2.5 rounded-full bg-[#181c24]/92 hover:bg-white/15 text-white text-sm font-bold border border-white/25 backdrop-blur-md transition active:scale-95"
               >
                 Accept +4
               </button>
@@ -429,8 +423,11 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
           {isMyTurn && view.drawnCardId && (
             <button
               type="button"
-              onClick={() => onAction({ type: 'PASS_TURN', playerId: viewerId })}
-              className="px-4 py-1.5 rounded-full bg-slate-700/95 hover:bg-slate-600 text-white text-xs font-bold border border-white/20 backdrop-blur-md shadow-lg transition active:scale-95"
+              onClick={() => {
+                triggerHaptic('tap');
+                onAction({ type: 'PASS_TURN', playerId: viewerId });
+              }}
+              className="min-h-[46px] px-6 py-2.5 rounded-full bg-slate-700/95 hover:bg-slate-600 text-white text-sm font-extrabold border-2 border-white/25 backdrop-blur-md shadow-xl transition active:scale-95"
             >
               Keep card &amp; Pass
             </button>
@@ -439,8 +436,11 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
           {canSayUno && (
             <button
               type="button"
-              onClick={() => onAction({ type: 'SAY_UNO', playerId: viewerId })}
-              className="px-5 py-1.5 rounded-full bg-[#f6c416] hover:bg-yellow-300 text-slate-950 text-xs font-black italic uppercase tracking-wider shadow-[0_0_20px_rgba(246,196,22,0.65)] animate-pulse transition active:scale-95"
+              onClick={() => {
+                triggerHaptic('uno');
+                onAction({ type: 'SAY_UNO', playerId: viewerId });
+              }}
+              className="min-h-[48px] px-7 py-2.5 rounded-full bg-[#f6c416] hover:bg-yellow-300 text-slate-950 text-base font-black italic uppercase tracking-wider shadow-[0_0_24px_rgba(246,196,22,0.75)] animate-pulse transition active:scale-95"
             >
               UNO!
             </button>
@@ -449,17 +449,18 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
           {catchTarget && (
             <button
               type="button"
-              onClick={() =>
-                onAction({ type: 'CATCH_UNO', playerId: viewerId, targetId: catchTarget.id })
-              }
-              className="flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-rose-500 hover:bg-rose-400 text-white text-xs font-black uppercase tracking-wide shadow-[0_0_20px_rgba(244,63,94,0.55)] animate-bounce transition active:scale-95"
+              onClick={() => {
+                triggerHaptic('catch');
+                onAction({ type: 'CATCH_UNO', playerId: viewerId, targetId: catchTarget.id });
+              }}
+              className="min-h-[48px] flex items-center gap-2 px-6 py-2.5 rounded-full bg-rose-500 hover:bg-rose-400 text-white text-sm font-black uppercase tracking-wide shadow-[0_0_22px_rgba(244,63,94,0.65)] animate-bounce transition active:scale-95"
             >
-              <AlertTriangle size={14} /> Catch {catchTarget.name}! (+2)
+              <AlertTriangle size={16} /> Catch {catchTarget.name}! (+2)
             </button>
           )}
 
           {!isMyTurn && !isAnimating && activePlayerId && view.phase === 'playing' && (
-            <div className="px-3.5 py-1.5 rounded-full bg-[#141820]/85 border border-white/12 text-xs text-slate-300 backdrop-blur-md">
+            <div className="px-4 py-2 rounded-full bg-[#141820]/85 border border-white/12 text-xs sm:text-sm text-slate-300 backdrop-blur-md">
               <span className="font-semibold text-white">
                 {view.players.find((p) => p.id === activePlayerId)?.name ?? 'Player'}
               </span>
@@ -469,29 +470,29 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
         </div>
       </div>
 
-      {/* Wild Color Picker */}
+      {/* Wild Color Picker (2×2 normally, horizontal 4-button row on short landscape screens!) */}
       {needsColorPicker && (
-        <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/45 backdrop-blur-[2px]">
-          <div className="rounded-3xl bg-[#181c24]/95 border border-white/15 p-5 shadow-2xl vp-modal-in">
+        <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/45 backdrop-blur-[2px] p-3">
+          <div className="rounded-3xl bg-[#181c24]/95 border border-white/15 p-4 sm:p-5 shadow-2xl vp-modal-in">
             <div className="flex items-center justify-between mb-3 gap-6">
               <h3 className="font-display font-bold text-base text-white">Choose active color</h3>
               {pickingWildCardId && (
                 <button
                   type="button"
                   onClick={() => setPickingWildCardId(null)}
-                  className="p-1 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300"
+                  className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300"
                 >
-                  <X size={16} />
+                  <X size={18} />
                 </button>
               )}
             </div>
-            <div className="grid grid-cols-2 gap-3 w-56">
+            <div className="grid grid-cols-2 [@media(max-height:520px)]:grid-cols-4 gap-3 w-60 [@media(max-height:520px)]:w-[440px]">
               {UNO_COLORS.map((c) => (
                 <button
                   key={c}
                   type="button"
                   onClick={() => handlePickColor(c)}
-                  className="h-20 rounded-2xl border-2 border-white/80 font-black text-white text-sm uppercase tracking-wider shadow-lg transition hover:scale-105 active:scale-95"
+                  className="h-20 [@media(max-height:520px)]:h-16 rounded-2xl border-2 border-white/85 font-black text-white text-sm uppercase tracking-wider shadow-lg transition hover:scale-105 active:scale-95"
                   style={{ background: UNO_COLOR_HEX[c] }}
                 >
                   {COLOR_LABELS[c]}

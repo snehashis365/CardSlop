@@ -9,10 +9,10 @@ import {
 import type { LocalProfile } from '../../game/types';
 import { soundEngine } from '../../services/audio';
 import { setRoomHash } from '../../services/profile';
+import { triggerHaptic } from '../../services/haptics';
 import { UnoCloudClient } from '../../services/unoCloud';
 import type { UnoAction, UnoClientView, UnoLogEvent } from '../../uno/types';
 import { UnoLobbyModal } from './UnoLobbyModal';
-import { UnoTable } from './UnoTable';
 import { UnoTable3D, type UnoAnimPacket } from './UnoTable3D';
 
 interface UnoShellProps {
@@ -68,10 +68,25 @@ function playUnoEventAudio(
       soundEngine.playCardReverse();
       playSlot('reverse');
       break;
+    case 'wild':
+      soundEngine.playWildChime();
+      playSlot('wild');
+      break;
+    case 'uno':
+      soundEngine.playUnoShout();
+      triggerHaptic('uno');
+      break;
+    case 'catch':
+    case 'power_penalty':
+      soundEngine.playUnoCatch();
+      triggerHaptic('catch');
+      playSlot('unoCatch', 4);
+      break;
     case 'draw2': {
       const amt = ev.amount ?? 2;
       soundEngine.playCardPenalty();
       soundEngine.playStackBoom(amt);
+      triggerHaptic('heavy');
       playSlot(amt >= 4 ? 'draw4' : 'draw2', amt);
       break;
     }
@@ -79,29 +94,19 @@ function playUnoEventAudio(
       const amt = ev.amount ?? 4;
       soundEngine.playCardPenalty();
       soundEngine.playStackBoom(amt);
+      triggerHaptic('heavy');
       playSlot(amt >= 4 ? 'draw4' : 'draw2', amt);
       break;
     }
-    case 'wild':
-      soundEngine.playWildChime();
-      playSlot('wild');
-      break;
     case 'wild4': {
       const amt = ev.amount ?? 4;
       soundEngine.playWildChime();
       soundEngine.playCardPenalty();
       soundEngine.playStackBoom(amt);
+      triggerHaptic('heavy');
       playSlot('draw4', amt);
       break;
     }
-    case 'uno':
-      soundEngine.playUnoShout();
-      break;
-    case 'catch':
-    case 'power_penalty':
-      soundEngine.playUnoCatch();
-      playSlot('unoCatch', 4);
-      break;
     case 'challenge_win':
       soundEngine.playBuy();
       playSlot('unoCatch', 4);
@@ -140,15 +145,13 @@ export const UnoShell: React.FC<UnoShellProps> = ({
   const [muted, setMuted] = useState(() => soundEngine.isMuted());
   const [eventMemeEnabled, setEventMemeEnabled] = useState(true);
   const [soundCooldownUntil, setSoundCooldownUntil] = useState(0);
-  const [viewMode, setViewMode] = useState<'3d' | '2d'>('3d');
+  const [webglError, setWebglError] = useState(false);
   const clientRef = useRef<UnoCloudClient | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const autoJoinedRef = useRef(false);
   const packetSeqRef = useRef(0);
-  const viewModeRef = useRef(viewMode);
   const eventMemeRef = useRef(eventMemeEnabled);
   const latestEventSoundsRef = useRef<MatchEventSounds | undefined>(undefined);
-  viewModeRef.current = viewMode;
   eventMemeRef.current = eventMemeEnabled;
   latestEventSoundsRef.current = roomState?.eventSounds;
 
@@ -182,14 +185,6 @@ export const UnoShell: React.FC<UnoShellProps> = ({
           setRoomState(nextState);
           packetSeqRef.current += 1;
           setLatestPacket({ seq: packetSeqRef.current, view: nextState, events });
-          // In 3D mode, UnoTable3D triggers toast + audio in lockstep with each queued animation
-          if (viewModeRef.current !== '3d' && events.length > 0) {
-            const last = events[events.length - 1];
-            showToast(last.message);
-            for (const ev of events) {
-              playUnoEventAudio(ev, nextState.eventSounds, eventMemeRef.current);
-            }
-          }
         },
         onSoundboard: (msg) => {
           soundEngine.playSoundboardClip(msg.soundId);
@@ -320,36 +315,30 @@ export const UnoShell: React.FC<UnoShellProps> = ({
     );
   }
 
-  if (viewMode === '3d') {
+  if (webglError) {
     return (
-      <UnoTable3D
-        state={roomState}
-        packet={latestPacket}
-        viewerId={profile.id}
-        onAction={handleAction}
-        onLeave={handleExit}
-        onSendSound={handleSendSound}
-        onSetEventSound={handleSetEventSound}
-        soundCooldownUntil={soundCooldownUntil}
-        eventMemeEnabled={eventMemeEnabled}
-        onToggleEventMemes={() => setEventMemeEnabled((v) => !v)}
-        onStepStart={handleStepStart}
-        muted={muted}
-        onToggleMute={handleToggleMute}
-        onSwitchTo2D={() => setViewMode('2d')}
-        onWebGLFallback={() => {
-          setViewMode('2d');
-          showToast('Switched to 2D view (WebGL unavailable).');
-        }}
-        connectionStatus={connectionStatus}
-        latestToast={latestToast}
-      />
+      <div className="fixed inset-0 flex items-center justify-center bg-[#14171f] p-6 text-center">
+        <div className="max-w-sm rounded-2xl bg-[#1d222d] border border-white/15 p-6 space-y-3">
+          <h2 className="font-display font-bold text-lg text-white">WebGL Required</h2>
+          <p className="text-xs text-slate-300">
+            CardSlop requires 3D WebGL support to render the tabletop. Please enable hardware acceleration or try another browser.
+          </p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="px-4 py-2 rounded-xl bg-amber-400 text-slate-950 font-bold text-sm"
+          >
+            Reload
+          </button>
+        </div>
+      </div>
     );
   }
 
   return (
-    <UnoTable
+    <UnoTable3D
       state={roomState}
+      packet={latestPacket}
       viewerId={profile.id}
       onAction={handleAction}
       onLeave={handleExit}
@@ -358,9 +347,10 @@ export const UnoShell: React.FC<UnoShellProps> = ({
       soundCooldownUntil={soundCooldownUntil}
       eventMemeEnabled={eventMemeEnabled}
       onToggleEventMemes={() => setEventMemeEnabled((v) => !v)}
+      onStepStart={handleStepStart}
       muted={muted}
       onToggleMute={handleToggleMute}
-      onSwitchTo3D={() => setViewMode('3d')}
+      onWebGLFallback={() => setWebglError(true)}
       connectionStatus={connectionStatus}
       latestToast={latestToast}
     />

@@ -206,7 +206,8 @@ export class Uno3DStage {
       alpha: false,
       powerPreference: 'high-performance',
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const isMobile = (container.clientWidth || 1024) < 768;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -215,6 +216,7 @@ export class Uno3DStage {
     this.renderer.domElement.style.display = 'block';
     this.renderer.domElement.style.width = '100%';
     this.renderer.domElement.style.height = '100%';
+    this.renderer.domElement.style.touchAction = 'none';
     this.renderer.domElement.addEventListener('webglcontextlost', this.handleContextLost);
 
     this.scene = new THREE.Scene();
@@ -600,16 +602,17 @@ export class Uno3DStage {
 
   private adjustCameraForPlayerCount(totalPlayers: number): void {
     const aspect = this.camera.aspect || 1.4;
-    const narrowExtra = aspect < 1.25 ? 1.5 : 0;
+    const isPortrait = aspect < 0.85;
+    const narrowExtra = isPortrait ? 3.8 : aspect < 1.25 ? 1.5 : 0;
     if (totalPlayers >= 7) {
-      this.defaultCamPos.set(0, 7.2 + narrowExtra * 0.5, 11.4 + narrowExtra);
-      this.defaultCamTarget.set(0, 0.55, 0.05);
+      this.defaultCamPos.set(0, (isPortrait ? 9.8 : 7.2) + narrowExtra * 0.45, 11.4 + narrowExtra);
+      this.defaultCamTarget.set(0, 0.55, isPortrait ? -0.15 : 0.05);
     } else if (totalPlayers >= 5) {
-      this.defaultCamPos.set(0, 6.5 + narrowExtra * 0.4, 10.2 + narrowExtra * 0.8);
-      this.defaultCamTarget.set(0, 0.55, 0.15);
+      this.defaultCamPos.set(0, (isPortrait ? 9.2 : 6.5) + narrowExtra * 0.38, 10.2 + narrowExtra * 0.8);
+      this.defaultCamTarget.set(0, 0.55, isPortrait ? -0.1 : 0.15);
     } else {
-      this.defaultCamPos.set(0, 6.0, 9.4);
-      this.defaultCamTarget.set(0, 0.55, 0.25);
+      this.defaultCamPos.set(0, isPortrait ? 8.8 : 6.0, isPortrait ? 12.2 : 9.4);
+      this.defaultCamTarget.set(0, 0.55, isPortrait ? 0.0 : 0.25);
     }
     this.camera.position.copy(this.defaultCamPos);
     this.controls.target.copy(this.defaultCamTarget);
@@ -1662,9 +1665,12 @@ export class Uno3DStage {
     const w = Math.max(1, this.container.clientWidth);
     const h = Math.max(1, this.container.clientHeight);
     this.camera.aspect = w / h;
-    this.camera.fov = w < 640 ? 55 : 44;
+    this.camera.fov = w < 640 ? 58 : h < 500 ? 40 : 44;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
+    if (this.displayedView) {
+      this.adjustCameraForPlayerCount(this.displayedView.players.length);
+    }
   }
 
   private loop = (now: number): void => {
