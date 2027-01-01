@@ -38,6 +38,8 @@ export interface UnoRules {
   unoCallEnabled: boolean;
   /** Disallow finishing on Skip/Reverse/+2/Wild/+4; calling UNO with only a power card gives +2 penalty */
   disallowPowerCardFinish: boolean;
+  /** Multiplier for power/special cards in the deck (0.5 to 2.0, default 1.0 = official 108-card deck) */
+  powerCardFrequency: number;
   turnTimerSec: 0 | 15 | 30 | 60;
 }
 
@@ -228,6 +230,7 @@ export const DEFAULT_UNO_RULES: UnoRules = {
   allowWild4Challenge: false,
   unoCallEnabled: true,
   disallowPowerCardFinish: false,
+  powerCardFrequency: 1,
   turnTimerSec: 30,
 };
 

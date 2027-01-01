@@ -1,7 +1,15 @@
 import { UNO_COLORS, type UnoCard, type UnoColor, type UnoRules } from './types';
 
-/** Official 108-card UNO deck. */
-export function createOfficialUnoDeck(): UnoCard[] {
+/**
+ * Official 108-card UNO deck at frequency = 1.0.
+ * When `powerCardFrequency` is adjusted (0.5 .. 2.0), scales the count of
+ * Skip, Reverse, Draw Two, Wild, and Wild Draw Four cards accordingly.
+ */
+export function createOfficialUnoDeck(powerCardFrequency = 1): UnoCard[] {
+  const freq = Math.min(2, Math.max(0.5, Number.isFinite(powerCardFrequency) ? powerCardFrequency : 1));
+  const actionPerColor = Math.max(1, Math.round(2 * freq)); // 0.5x->1, 1x->2, 1.5x->3, 2x->4
+  const wildCount = Math.max(2, Math.round(4 * freq));      // 0.5x->2, 1x->4, 1.5x->6, 2x->8
+
   const deck: UnoCard[] = [];
   let idx = 0;
   const nextId = (prefix: string) => `u-${prefix}-${idx++}`;
@@ -14,16 +22,16 @@ export function createOfficialUnoDeck(): UnoCard[] {
       deck.push({ id: nextId(`${color}-${v}`), color, kind: 'number', value: v });
       deck.push({ id: nextId(`${color}-${v}`), color, kind: 'number', value: v });
     }
-    // Two Skip, two Reverse, two Draw Two
-    for (let i = 0; i < 2; i++) {
+    // Scaled Skip, Reverse, Draw Two
+    for (let i = 0; i < actionPerColor; i++) {
       deck.push({ id: nextId(`${color}-skip`), color, kind: 'skip' });
       deck.push({ id: nextId(`${color}-rev`), color, kind: 'reverse' });
       deck.push({ id: nextId(`${color}-d2`), color, kind: 'draw2' });
     }
   }
 
-  // Four Wild, four Wild Draw Four
-  for (let i = 0; i < 4; i++) {
+  // Scaled Wild, Wild Draw Four
+  for (let i = 0; i < wildCount; i++) {
     deck.push({ id: nextId('wild'), color: 'wild', kind: 'wild' });
     deck.push({ id: nextId('wild4'), color: 'wild', kind: 'wild4' });
   }

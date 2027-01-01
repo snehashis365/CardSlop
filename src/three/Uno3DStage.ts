@@ -40,9 +40,15 @@ interface HandCardMesh {
   hitMesh: THREE.Mesh;
   haloMesh: THREE.Mesh | null;
   basePos: THREE.Vector3;
+  baseRot: THREE.Euler;
   baseAngle: number;
   playable: boolean;
   selected: boolean;
+}
+
+interface ScheduledAction {
+  delay: number;
+  run: () => void;
 }
 
 interface FlyingCardAnim {
@@ -183,6 +189,7 @@ export class Uno3DStage {
   private shockwaves: ShockwaveAnim[] = [];
   private popSprites: PopSpriteAnim[] = [];
   private seatShakes: SeatShakeAnim[] = [];
+  private scheduledActions: ScheduledAction[] = [];
   private stepTimer = 0;
   private stepDuration = 0;
   private discardImpactBounce = 0;
@@ -557,16 +564,22 @@ export class Uno3DStage {
       this.displayedView = step.view;
       step.onStart?.();
       this.adjustCameraForPlayerCount(step.view.players.length);
-      this.applyViewNow(step.view, viewerId);
       if (step.events.some((e) => e.kind === 'start')) {
+        // Start with EMPTY hands & discard during shuffle, then deal ONE BY ONE!
         this.activeStep = step;
-        const dealTotal = this.spawnOpeningDeal(step.view, 1.0);
         this.isMyTurn = false;
         this.canDrawNow = false;
+        this.rebuildDrawPile(108);
+        this.rebuildDiscardPile([]);
+        this.rebuildOpponentsWithCounts(step.view, viewerId, null, {});
+        this.clearGroup(this.handGroup);
+        this.handEntries = [];
+        const dealTotal = this.spawnOpeningDeal(step.view, 1.0);
         this.stepTimer = 0;
         this.stepDuration = dealTotal;
         return;
       }
+      this.applyViewNow(step.view, viewerId);
       if (step.view.phase === 'playing') {
         this.spawnShockwave(new THREE.Vector3(0, 0.05, -0.1), UNO_3D_COLOR_HEX[step.view.activeColor], 3.4, 0.6);
       }
@@ -722,43 +735,122 @@ export class Uno3DStage {
     });
   }
 
-  /** Launches the local player's card immediately on click before the cloud round-trip finishes. */
+  /** Single source of truth for discard landing coords so tossed cards NEVER teleport/snap. */
+  private getDiscardTransform(
+    cardId: string,
+    idx: number,
+    totalShown: number
+  ): { x: number; y: number; z: number; yaw: number } {
+    let h = 0;
+    for (let i = 0; i < cardId.length; i++) h = (h * 31 + cardId.charCodeAt(i)) | 0;
+    const distFromTop = totalShown - 1 - idx;
+    const messyFactor = distFromTop < 3 ? 1 : 0.18;
+    return {
+      x: (((h >> 4) % 100) / 100 - 0.5) * 0.14 * messyFactor,
+      y: idx * (CARD_D + 0.006),
+      z: (((h >> 8) % 100) / 100 - 0.5) * 0.14 * messyFactor,
+      yaw: ((h % 100) / 100 - 0.5) * 0.42 * messyFactor,
+    };
+  }
+
+  /** Smoothly recomputes target fan positions/rotations for existing handEntries without rebuilding meshes. */
+  private reflowHandTargets(
+    view?: UnoClientView | null,
+    selectedWildCardId: string | null = null
+  ): void {
+    const n = this.handEntries.length;
+    if (n === 0) return;
+
+    const maxAngleSpan = Math.min(0.92, Math.max(0.18, (n - 1) * 0.105));
+    const fanRadius = 5.4;
+    const pivotY = -3.72;
+
+    this.handEntries.forEach((entry, idx) => {
+      const t = n === 1 ? 0 : (idx / (n - 1)) * 2 - 1;
+      const angle = t * (maxAngleSpan / 2);
+      const x = Math.sin(angle) * fanRadius;
+      const archY = Math.cos(angle) * fanRadius + pivotY;
+      const selected = entry.card.id === selectedWildCardId;
+      const playable = view
+        ? this.isMyTurn &&
+          (!view.drawnCardId || entry.card.id === view.drawnCardId) &&
+          canPlayCard(
+            entry.card,
+            view.topDiscard,
+            view.activeColor,
+            view.pendingDraw,
+            view.pendingDrawSource,
+            view.rules,
+            n
+          )
+        : entry.playable;
+      entry.playable = playable;
+      entry.selected = selected;
+
+      const lift = selected ? 0.38 : playable ? 0.22 : 0;
+      const zDepth = 4.18 + idx * 0.085 + (selected ? 0.18 : 0);
+
+      entry.baseAngle = angle;
+      entry.basePos.set(x, archY + lift, zDepth);
+      entry.baseRot.set(Math.PI * 0.31, -angle * 0.1, -angle * 0.5, 'YXZ');
+    });
+  }
+
+  /** Launches the exact source card mesh from your hand immediately (zero duplicate / zero poof!). */
   playOptimisticCard(card: UnoCard): void {
     if (this.disposed || this.pendingOptimisticCardId) return;
-    const entry = this.handEntries.find((e) => e.card.id === card.id);
-    if (!entry) return;
+    const idx = this.handEntries.findIndex((e) => e.card.id === card.id);
+    if (idx === -1) return;
 
     this.pendingOptimisticCardId = card.id;
-    const origin = entry.group.position.clone();
-    // Hide the clicked card from hand immediately so it feels physically thrown
-    entry.group.visible = false;
+    const [removed] = this.handEntries.splice(idx, 1);
+    const origin = removed.group.position.clone();
+    const startRot = removed.group.rotation.clone();
 
-    const dir = new THREE.Vector3().subVectors(DISCARD_PILE_POS, origin);
+    // Remove halo if present & reparent the ACTUAL card mesh straight into fxGroup for flight
+    if (removed.haloMesh) {
+      removed.group.remove(removed.haloMesh);
+      removed.haloMesh = null;
+    }
+    this.handGroup.remove(removed.group);
+    this.fxGroup.add(removed.group);
+
+    // Smoothly slide remaining hand cards together right away
+    this.reflowHandTargets(null, null);
+
+    const nextIdx = Math.min(7, this.displayedView?.recentDiscards.length ?? 0);
+    const slot = this.getDiscardTransform(card.id, nextIdx, nextIdx + 1);
+    const dest = new THREE.Vector3(
+      DISCARD_PILE_POS.x + slot.x,
+      DISCARD_PILE_POS.y + slot.y,
+      DISCARD_PILE_POS.z + slot.z
+    );
+
+    const dir = new THREE.Vector3().subVectors(dest, origin);
     dir.y = 0;
     const dist = Math.max(0.1, dir.length());
     dir.normalize();
     const landOffset = Math.min(0.95, dist * 0.24);
     const landSpot = new THREE.Vector3(
-      DISCARD_PILE_POS.x - dir.x * landOffset,
+      dest.x - dir.x * landOffset,
       0.08,
-      DISCARD_PILE_POS.z - dir.z * landOffset
+      dest.z - dir.z * landOffset
     );
-    const dest = new THREE.Vector3(
-      DISCARD_PILE_POS.x + (Math.random() - 0.5) * 0.12,
-      0.16,
-      DISCARD_PILE_POS.z + (Math.random() - 0.5) * 0.12
-    );
-    this.spawnTossedCard(
-      card,
-      true,
-      origin,
-      landSpot,
-      dest,
-      0,
-      0.32,
-      1.15,
-      (Math.random() - 0.5) * 0.45
-    );
+
+    this.flyingCards.push({
+      obj: removed.group,
+      start: origin,
+      mid: landSpot,
+      end: dest,
+      startRot,
+      endRot: new THREE.Euler(0, slot.yaw, 0),
+      arcHeight: 1.15,
+      elapsed: 0,
+      delay: 0,
+      duration: 0.34,
+      slideFraction: 0.28,
+      spinY: (Math.random() - 0.5) * 0.28,
+    });
     this.isMyTurn = false;
     this.canDrawNow = false;
   }
@@ -793,43 +885,76 @@ export class Uno3DStage {
     return baseDelay + (cardCount - 1) * stagger + dur;
   }
 
-  /** Plays a sweeping round-robin deal to every seat + starter flip! */
+  /** Plays a true one-by-one round-robin deal (hands start EMPTY during shuffle!) + starter flip! */
   private spawnOpeningDeal(view: UnoClientView, speedMult: number): number {
     const shuffleEnd = this.spawnShuffleAnimation(0, speedMult);
     const dealStart = shuffleEnd + 0.04 / speedMult;
     const seats = view.turnOrder.length > 0 ? view.turnOrder : view.players.map((p) => p.id);
-    const roundsToShow = Math.max(2, Math.min(3, Math.floor(14 / Math.max(2, seats.length))));
-    const stagger = 0.032 / speedMult;
-    const flyDur = 0.2 / speedMult;
+    const stagger = 0.04 / speedMult;
+    const flyDur = 0.22 / speedMult;
+    const maxHandSize = Math.max(1, ...view.players.map((p) => p.handCount));
+    const dealtCounts: Record<string, number> = {};
+    for (const pid of seats) dealtCounts[pid] = 0;
+
     let idx = 0;
-    for (let r = 0; r < roundsToShow; r++) {
+    let viewerDealtCount = 0;
+    for (let r = 0; r < maxHandSize; r++) {
       for (const pid of seats) {
+        const player = view.players.find((p) => p.id === pid);
+        if (!player || r >= player.handCount) continue;
         const dest = this.getActorWorldOrigin(pid);
+        const launchDelay = dealStart + idx * stagger;
         this.spawnFlyingCard(
           null,
           false,
           new THREE.Vector3(DRAW_PILE_POS.x, 0.36, DRAW_PILE_POS.z),
           dest,
-          dealStart + idx * stagger,
+          launchDelay,
           flyDur,
           0.9,
           (Math.random() - 0.5) * 0.26
         );
+        const arriveAt = launchDelay + flyDur;
+        if (pid === this.viewerId) {
+          const cardToAdd = view.myHand[viewerDealtCount];
+          viewerDealtCount++;
+          if (cardToAdd) {
+            this.scheduledActions.push({
+              delay: arriveAt,
+              run: () => {
+                this.insertCardIntoHand(cardToAdd);
+              },
+            });
+          }
+        } else {
+          this.scheduledActions.push({
+            delay: arriveAt,
+            run: () => {
+              dealtCounts[pid] = (dealtCounts[pid] ?? 0) + 1;
+              this.rebuildOpponentsWithCounts(view, this.viewerId, null, dealtCounts);
+            },
+          });
+        }
         idx++;
       }
     }
     const dealEnd = dealStart + Math.max(0, idx - 1) * stagger + flyDur;
     if (view.topDiscard) {
+      const slot = this.getDiscardTransform(view.topDiscard.id, 0, 1);
       this.spawnTossedCard(
         view.topDiscard,
         true,
         new THREE.Vector3(DRAW_PILE_POS.x, 0.4, DRAW_PILE_POS.z),
         new THREE.Vector3(0.42, 0.22, -0.05),
-        new THREE.Vector3(DISCARD_PILE_POS.x, 0.14, DISCARD_PILE_POS.z),
+        new THREE.Vector3(
+          DISCARD_PILE_POS.x + slot.x,
+          DISCARD_PILE_POS.y + slot.y,
+          DISCARD_PILE_POS.z + slot.z
+        ),
         dealEnd + 0.02 / speedMult,
         0.3 / speedMult,
         1.05,
-        (Math.random() - 0.5) * 0.22
+        slot.yaw
       );
       this.spawnShockwave(
         DISCARD_PILE_POS,
@@ -841,6 +966,31 @@ export class Uno3DStage {
       return dealEnd + 0.34 / speedMult;
     }
     return dealEnd + 0.05;
+  }
+
+  /** Smoothly inserts a newly dealt/drawn card into the persistent fan with zero pop! */
+  private insertCardIntoHand(card: UnoCard): void {
+    if (this.handEntries.some((e) => e.card.id === card.id)) return;
+    const { group, hitMesh, haloMesh } = this.createRoundedCard(card, true, {
+      dimmed: false,
+      halo: false,
+    });
+    group.position.set(0, 0.85, 3.2);
+    group.scale.set(0.65, 0.65, 0.65);
+    group.rotation.set(Math.PI * 0.2, 0, 0, 'YXZ');
+    this.handGroup.add(group);
+    this.handEntries.push({
+      card,
+      group,
+      hitMesh,
+      haloMesh,
+      basePos: group.position.clone(),
+      baseRot: group.rotation.clone(),
+      baseAngle: 0,
+      playable: false,
+      selected: false,
+    });
+    this.reflowHandTargets(null, null);
   }
 
   /** Plays a prism 4-color burst for Wild / Wild +4 cards. */
@@ -905,9 +1055,13 @@ export class Uno3DStage {
       this.pendingOptimisticCardId = null;
     }
 
-    // Opening round: full shuffle + round-robin deal + starter flip!
+    // Opening round: empty hands during shuffle, then deal ONE BY ONE!
     if (step.events.some((e) => e.kind === 'start')) {
-      this.applyViewNow(next, this.viewerId);
+      this.rebuildDrawPile(108);
+      this.rebuildDiscardPile([]);
+      this.rebuildOpponentsWithCounts(next, this.viewerId, null, {});
+      this.clearGroup(this.handGroup);
+      this.handEntries = [];
       const dealTotal = this.spawnOpeningDeal(next, speedMult);
       this.setTargetActiveColor(UNO_3D_COLOR_HEX[next.activeColor]);
       this.isMyTurn = false;
@@ -967,39 +1121,68 @@ export class Uno3DStage {
         next.topDiscard
       ) {
         const origin = this.getActorWorldOrigin(ev.actorId);
-        // Toss card slightly short of center along the throw vector, then slide smoothly to stack!
-        const dir = new THREE.Vector3().subVectors(DISCARD_PILE_POS, origin);
+        // Exact deterministic discard landing slot -> ZERO teleport/snap on landing!
+        const shownCount = Math.min(8, next.recentDiscards.length);
+        const slot = this.getDiscardTransform(
+          next.topDiscard.id,
+          Math.max(0, shownCount - 1),
+          Math.max(1, shownCount)
+        );
+        const dest = new THREE.Vector3(
+          DISCARD_PILE_POS.x + slot.x,
+          DISCARD_PILE_POS.y + slot.y,
+          DISCARD_PILE_POS.z + slot.z
+        );
+        const dir = new THREE.Vector3().subVectors(dest, origin);
         dir.y = 0;
         const dist = Math.max(0.1, dir.length());
         dir.normalize();
-        const landOffset = Math.min(1.15, dist * 0.28);
+        const landOffset = Math.min(1.05, dist * 0.26);
         const landSpot = new THREE.Vector3(
-          DISCARD_PILE_POS.x - dir.x * landOffset + (Math.random() - 0.5) * 0.22,
+          dest.x - dir.x * landOffset,
           0.08,
-          DISCARD_PILE_POS.z - dir.z * landOffset + (Math.random() - 0.5) * 0.22
-        );
-        const dest = new THREE.Vector3(
-          DISCARD_PILE_POS.x + (Math.random() - 0.5) * 0.14,
-          0.12 + Math.min(8, next.recentDiscards.length) * (CARD_D + 0.006),
-          DISCARD_PILE_POS.z + (Math.random() - 0.5) * 0.14
+          dest.z - dir.z * landOffset
         );
         const flyDur = 0.34 / speedMult;
         if (!wasOptimistic) {
-          this.spawnTossedCard(
-            next.topDiscard,
-            true,
-            origin,
-            landSpot,
-            dest,
-            0,
-            flyDur,
-            1.15,
-            (Math.random() - 0.5) * 0.6
-          );
+          // Immediately remove card from opponent fan OR detach actual local card mesh!
+          if (ev.actorId === this.viewerId && next.topDiscard) {
+            const idx = this.handEntries.findIndex((e) => e.card.id === next.topDiscard!.id);
+            if (idx !== -1) {
+              const [removed] = this.handEntries.splice(idx, 1);
+              if (removed.haloMesh) {
+                removed.group.remove(removed.haloMesh);
+                removed.haloMesh = null;
+              }
+              this.handGroup.remove(removed.group);
+              this.fxGroup.add(removed.group);
+              this.reflowHandTargets(null, null);
+              this.flyingCards.push({
+                obj: removed.group,
+                start: removed.group.position.clone(),
+                mid: landSpot,
+                end: dest,
+                startRot: removed.group.rotation.clone(),
+                endRot: new THREE.Euler(0, slot.yaw, 0),
+                arcHeight: 1.15,
+                elapsed: 0,
+                delay: 0,
+                duration: flyDur,
+                slideFraction: 0.28,
+                spinY: (Math.random() - 0.5) * 0.28,
+              });
+            } else {
+              this.spawnTossedCard(next.topDiscard, true, origin, landSpot, dest, 0, flyDur, 1.15, slot.yaw);
+            }
+          } else {
+            // Visually shrink the acting opponent's fan right as their card leaves!
+            const activeId = next.turnOrder[next.activePlayerIndex] ?? null;
+            this.rebuildOpponents(next, this.viewerId, activeId);
+            this.spawnTossedCard(next.topDiscard, true, origin, landSpot, dest, 0, flyDur, 1.15, slot.yaw);
+          }
           playCardLandsAt = flyDur * 0.85;
           maxDur = Math.max(maxDur, flyDur + 0.05 / speedMult);
         } else {
-          // Card was already tossed optimistically on click!
           playCardLandsAt = 0.06;
           maxDur = Math.max(maxDur, 0.12);
         }
@@ -1074,17 +1257,28 @@ export class Uno3DStage {
           reshuffleEndAt > 0 ? reshuffleEndAt + 0.04 / speedMult : 0,
           playCardLandsAt > 0 ? playCardLandsAt + 0.05 / speedMult : 0
         );
+        const prevIds = new Set(prev.myHand.map((c) => c.id));
+        const newlyDrawnForViewer =
+          recipientId === this.viewerId ? next.myHand.filter((c) => !prevIds.has(c.id)) : [];
         for (let i = 0; i < drawCount; i++) {
+          const launchDelay = baseDelay + i * stagger;
           this.spawnFlyingCard(
             null,
             false,
             new THREE.Vector3(DRAW_PILE_POS.x, 0.38, DRAW_PILE_POS.z),
             dest,
-            baseDelay + i * stagger,
+            launchDelay,
             flyDur,
             1.2 + (i % 2) * 0.22,
             (Math.random() - 0.5) * 0.25
           );
+          if (recipientId === this.viewerId && newlyDrawnForViewer[i]) {
+            const cardToInsert = newlyDrawnForViewer[i];
+            this.scheduledActions.push({
+              delay: launchDelay + flyDur,
+              run: () => this.insertCardIntoHand(cardToInsert),
+            });
+          }
         }
         if (ev.kind === 'catch' && recipientId) {
           this.spawnPopSprite(dest, this.textures.getVfxBadge('CAUGHT!', '#e81123'), 1.7, 0.78 / speedMult);
@@ -1181,22 +1375,30 @@ export class Uno3DStage {
 
   private rebuildDiscardPile(discards: UnoCard[]): void {
     this.clearGroup(this.discardPileGroup);
-    // Smart auto-tidy: keep only top 4 cards loosely angled; buried cards square neatly into a tight stack!
     const shown = discards.slice(-8);
     shown.forEach((card, idx) => {
-      let h = 0;
-      for (let i = 0; i < card.id.length; i++) h = (h * 31 + card.id.charCodeAt(i)) | 0;
-      const distFromTop = shown.length - 1 - idx;
-      const messyFactor = distFromTop < 3 ? 1 : 0.18;
-      const yaw = ((h % 100) / 100 - 0.5) * 0.42 * messyFactor;
-      const ox = (((h >> 4) % 100) / 100 - 0.5) * 0.14 * messyFactor;
-      const oz = (((h >> 8) % 100) / 100 - 0.5) * 0.14 * messyFactor;
-
+      const slot = this.getDiscardTransform(card.id, idx, shown.length);
       const { group } = this.createRoundedCard(card, true);
-      group.position.set(ox, idx * (CARD_D + 0.006), oz);
-      group.rotation.y = yaw;
+      group.position.set(slot.x, slot.y, slot.z);
+      group.rotation.y = slot.yaw;
       this.discardPileGroup.add(group);
     });
+  }
+
+  private rebuildOpponentsWithCounts(
+    view: UnoClientView,
+    viewerId: string,
+    activePlayerId: string | null,
+    overrideCounts: Record<string, number>
+  ): void {
+    const fakeView: UnoClientView = {
+      ...view,
+      players: view.players.map((p) => ({
+        ...p,
+        handCount: p.id in overrideCounts ? overrideCounts[p.id] : 0,
+      })),
+    };
+    this.rebuildOpponents(fakeView, viewerId, activePlayerId);
   }
 
   private rebuildOpponents(
@@ -1385,6 +1587,7 @@ export class Uno3DStage {
         hitMesh,
         haloMesh,
         basePos: group.position.clone(),
+        baseRot: group.rotation.clone(),
         baseAngle: angle,
         playable,
         selected,
@@ -1475,6 +1678,16 @@ export class Uno3DStage {
       this.stepTimer += dt;
       if (this.stepTimer >= this.stepDuration && this.flyingCards.length === 0) {
         this.finishActiveStep();
+      }
+    }
+
+    // Fire timed card-by-card reveal callbacks (opening deal & draws)
+    for (let i = this.scheduledActions.length - 1; i >= 0; i--) {
+      const sa = this.scheduledActions[i];
+      sa.delay -= dt;
+      if (sa.delay <= 0) {
+        this.scheduledActions.splice(i, 1);
+        sa.run();
       }
     }
 
@@ -1620,6 +1833,9 @@ export class Uno3DStage {
       entry.group.position.x = THREE.MathUtils.lerp(entry.group.position.x, targetX, dt * 14);
       entry.group.position.y = THREE.MathUtils.lerp(entry.group.position.y, targetY, dt * 14);
       entry.group.position.z = THREE.MathUtils.lerp(entry.group.position.z, targetZ, dt * 14);
+      entry.group.rotation.x = THREE.MathUtils.lerp(entry.group.rotation.x, entry.baseRot.x, dt * 14);
+      entry.group.rotation.y = THREE.MathUtils.lerp(entry.group.rotation.y, entry.baseRot.y, dt * 14);
+      entry.group.rotation.z = THREE.MathUtils.lerp(entry.group.rotation.z, entry.baseRot.z, dt * 14);
       const s = THREE.MathUtils.lerp(entry.group.scale.x, targetScale, dt * 14);
       entry.group.scale.set(s, s, s);
     }

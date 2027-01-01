@@ -240,7 +240,7 @@ function setupRound(state: UnoState, out: UnoLogEvent[], now: number, resetScore
   state.pendingChallenge = null;
   state.unoCatchTargetId = null;
 
-  const deck = cryptoShuffle(createOfficialUnoDeck());
+  const deck = cryptoShuffle(createOfficialUnoDeck(state.rules.powerCardFrequency ?? 1));
   for (const p of state.players) {
     p.hand = [];
     p.saidUno = false;
@@ -417,6 +417,10 @@ export function unoReducer(input: UnoState, action: UnoAction): UnoReduceResult 
         ...state.rules,
         ...action.rules,
         maxPlayers: Math.min(8, Math.max(2, action.rules.maxPlayers ?? state.rules.maxPlayers)),
+        powerCardFrequency: Math.min(
+          2,
+          Math.max(0.5, action.rules.powerCardFrequency ?? state.rules.powerCardFrequency ?? 1)
+        ),
       };
       state.stateVersion += 1;
       return { state, newEvents };

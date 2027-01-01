@@ -294,4 +294,10 @@ assert.equal(rsRes.error, undefined);
 assert.equal(rsRes.newEvents.some((e) => e.kind === 'reshuffle'), true);
 assert.equal(rsRes.state.discardPile.length, 1);
 
+// 9. Power card frequency scaling (0.5x = 92 cards, 1x = 108 cards, 2x = 140 cards)
+assert.equal(createOfficialUnoDeck(0.5).length, 76 + 12 + 4); // 92
+assert.equal(createOfficialUnoDeck(1).length, 108);
+assert.equal(createOfficialUnoDeck(1.5).length, 76 + 36 + 12); // 124
+assert.equal(createOfficialUnoDeck(2).length, 76 + 48 + 16); // 140
+
 console.log('ALL UNO TESTS PASSED!');

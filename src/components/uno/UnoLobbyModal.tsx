@@ -412,6 +412,29 @@ export const UnoLobbyModal: React.FC<UnoLobbyModalProps> = ({
                       className="accent-amber-400"
                     />
                   </label>
+                  <div className="pt-1 border-t border-white/10 space-y-1">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="text-slate-200">Power card frequency</span>
+                      <span className="font-mono font-bold text-amber-300 tabular-nums">
+                        {(roomState.rules.powerCardFrequency ?? 1).toFixed(2).replace(/\.00$/, '')}×
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0.5}
+                      max={2}
+                      step={0.25}
+                      disabled={!isHost}
+                      value={roomState.rules.powerCardFrequency ?? 1}
+                      onChange={(e) => updateRule('powerCardFrequency', Number(e.target.value))}
+                      className="vp-slider w-full disabled:opacity-50"
+                    />
+                    <div className="flex justify-between text-[9px] text-slate-500">
+                      <span>0.5× (Chill)</span>
+                      <span>1× (Official)</span>
+                      <span>2× (Chaos)</span>
+                    </div>
+                  </div>
                   <div className="flex items-center justify-between gap-2 pt-1 border-t border-white/10">
                     <span className="text-slate-200">Win mode</span>
                     <select
