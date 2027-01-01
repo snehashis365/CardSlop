@@ -1014,24 +1014,28 @@ export class Uno3DStage {
           );
           this.cameraShake = 0.11;
         } else if (ev.kind === 'wild4') {
+          const stackAmt = ev.amount ?? 4;
+          const intensity = Math.min(2.0, 1 + Math.max(0, stackAmt - 4) * 0.14);
           this.spawnWildPrismBurst(playCardLandsAt * 0.85, speedMult);
           this.spawnPopSprite(
             new THREE.Vector3(DISCARD_PILE_POS.x, 0.45, DISCARD_PILE_POS.z),
-            this.textures.getVfxBadge(`+${ev.amount ?? 4}!`, '#111318', '#ffd200', '#ff3b45'),
-            2.05,
+            this.textures.getVfxBadge(`+${stackAmt}!`, '#111318', '#ffd200', '#ff3b45'),
+            2.05 * intensity,
             0.85 / speedMult
           );
-          this.cameraShake = 0.16;
+          this.cameraShake = Math.min(0.28, 0.16 * intensity);
         } else if (ev.kind === 'draw2' || ev.kind === 'stack') {
-          this.spawnShockwave(DISCARD_PILE_POS, UNO_3D_COLOR_HEX[next.activeColor], 3.8, 0.5 / speedMult, playCardLandsAt * 0.85);
-          this.spawnShockwave(DISCARD_PILE_POS, '#ffffff', 2.4, 0.38 / speedMult, playCardLandsAt * 0.95);
+          const stackAmt = ev.amount ?? 2;
+          const intensity = Math.min(2.0, 1 + Math.max(0, stackAmt - 2) * 0.12);
+          this.spawnShockwave(DISCARD_PILE_POS, UNO_3D_COLOR_HEX[next.activeColor], 3.8 * intensity, 0.5 / speedMult, playCardLandsAt * 0.85);
+          this.spawnShockwave(DISCARD_PILE_POS, '#ffffff', 2.4 * intensity, 0.38 / speedMult, playCardLandsAt * 0.95);
           this.spawnPopSprite(
             new THREE.Vector3(DISCARD_PILE_POS.x, 0.42, DISCARD_PILE_POS.z),
-            this.textures.getVfxBadge(`+${ev.amount ?? 2}!`, '#e81123', '#ffffff', '#ffd200'),
-            1.8,
+            this.textures.getVfxBadge(`+${stackAmt}!`, '#e81123', '#ffffff', '#ffd200'),
+            1.8 * intensity,
             0.76 / speedMult
           );
-          this.cameraShake = 0.12;
+          this.cameraShake = Math.min(0.26, 0.12 * intensity);
         } else if (next.activeColor !== prev.activeColor) {
           this.spawnShockwave(
             new THREE.Vector3(0, 0.05, -0.1),

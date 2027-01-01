@@ -1,4 +1,5 @@
 import type { BotDifficulty, ConnectionStatus } from '../game/types';
+import type { EventSoundSlot, MatchEventSounds } from '../game/soundboardData';
 
 export type UnoColor = 'red' | 'yellow' | 'green' | 'blue';
 export type UnoCardKind =
@@ -143,6 +144,7 @@ export interface UnoState {
   turnDeadline: number | null;
   lastRoundSummary: UnoRoundSummary | null;
   winnerId: string | null;
+  eventSounds?: MatchEventSounds;
   events: UnoLogEvent[];
   seq: number;
 }
@@ -170,6 +172,7 @@ export interface UnoClientView {
   turnDeadline: number | null;
   lastRoundSummary: UnoRoundSummary | null;
   winnerId: string | null;
+  eventSounds?: MatchEventSounds;
   events: UnoLogEvent[];
   seq: number;
 }
@@ -208,6 +211,7 @@ export type UnoAction =
   | { type: 'CATCH_UNO'; playerId: string; targetId: string; now?: number }
   | { type: 'TURN_TIMEOUT'; now?: number }
   | { type: 'SET_PLAYER_STATUS'; playerId: string; status: ConnectionStatus }
+  | { type: 'SET_EVENT_SOUND'; playerId: string; slot: EventSoundSlot; soundId: string }
   | { type: 'RETURN_TO_LOBBY'; playerId: string };
 
 export interface UnoReduceResult {

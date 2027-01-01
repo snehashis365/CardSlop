@@ -1,6 +1,13 @@
 export type SoundboardCategory = 'faaaah' | 'meme';
 
-export type EventSoundSlot = 'penalty' | 'lightRent' | 'heavyRent' | 'bankrupt';
+export type EventSoundSlot =
+  | 'skip'
+  | 'reverse'
+  | 'wild'
+  | 'draw2'
+  | 'draw4'
+  | 'unoCatch'
+  | 'win';
 
 export type MatchEventSounds = Record<EventSoundSlot, string>;
 
@@ -181,11 +188,28 @@ export const SOUNDBOARD_CLIPS: readonly SoundboardClip[] = [
 ] as const;
 
 export const DEFAULT_MATCH_EVENT_SOUNDS: MatchEventSounds = {
-  penalty: 'faaaah-original',
-  lightRent: 'vine-boom',
-  heavyRent: 'faaaah-original',
-  bankrupt: 'win-shutdown',
+  skip: 'bruh',
+  reverse: 'rizz',
+  wild: 'among-us',
+  draw2: 'vine-boom',
+  draw4: 'faaaah-original',
+  unoCatch: 'emotional-damage',
+  win: 'steam-achievement',
 };
+
+export const EVENT_SOUND_SLOT_META: ReadonlyArray<{
+  slot: EventSoundSlot;
+  title: string;
+  hint: string;
+}> = [
+  { slot: 'skip', title: 'Skip Card', hint: 'When a player gets skipped' },
+  { slot: 'reverse', title: 'Reverse Card', hint: 'When direction flips' },
+  { slot: 'wild', title: 'Wild Color Change', hint: 'When a Wild is played' },
+  { slot: 'draw2', title: '+2 / Light Stack', hint: 'Scales intensity with stack!' },
+  { slot: 'draw4', title: '+4 / Heavy Stack', hint: 'Louder & punchier at +6/+8+' },
+  { slot: 'unoCatch', title: 'UNO Counter / Catch', hint: 'Caught, power penalty or challenge' },
+  { slot: 'win', title: 'Victory', hint: 'When a round or match ends' },
+];
 
 const CLIP_MAP = new Map<string, SoundboardClip>(SOUNDBOARD_CLIPS.map((c) => [c.id, c]));
 

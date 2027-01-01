@@ -1,4 +1,8 @@
 import {
+  DEFAULT_MATCH_EVENT_SOUNDS,
+  isValidSoundboardClipId,
+} from '../game/soundboardData';
+import {
   canPlayCard,
   createOfficialUnoDeck,
   cryptoShuffle,
@@ -422,6 +426,19 @@ export function unoReducer(input: UnoState, action: UnoAction): UnoReduceResult 
       const p = state.players.find((pl) => pl.id === action.playerId);
       if (!p) return { state: input, newEvents };
       p.connectionStatus = action.status;
+      state.stateVersion += 1;
+      return { state, newEvents };
+    }
+
+    case 'SET_EVENT_SOUND': {
+      if (action.soundId !== 'none' && !isValidSoundboardClipId(action.soundId)) {
+        return fail('Invalid sound clip.');
+      }
+      state.eventSounds = {
+        ...DEFAULT_MATCH_EVENT_SOUNDS,
+        ...(state.eventSounds ?? {}),
+        [action.slot]: action.soundId,
+      };
       state.stateVersion += 1;
       return { state, newEvents };
     }
@@ -1127,6 +1144,7 @@ export function projectUnoStateForPlayer(state: UnoState, viewerId: string | nul
     turnDeadline: state.turnDeadline,
     lastRoundSummary: state.lastRoundSummary,
     winnerId: state.winnerId,
+    eventSounds: state.eventSounds ? { ...state.eventSounds } : { ...DEFAULT_MATCH_EVENT_SOUNDS },
     events: state.events.slice(-10),
     seq: state.seq,
   };

@@ -1,5 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { generateRoomSlug } from '../../game/rng';
+import {
+  DEFAULT_MATCH_EVENT_SOUNDS,
+  SOUNDBOARD_COOLDOWN_MS,
+  type EventSoundSlot,
+  type MatchEventSounds,
+} from '../../game/soundboardData';
 import type { LocalProfile } from '../../game/types';
 import { soundEngine } from '../../services/audio';
 import { setRoomHash } from '../../services/profile';
@@ -17,7 +23,31 @@ interface UnoShellProps {
   onExitToVibePoly: () => void;
 }
 
-function playUnoEventAudio(ev: UnoLogEvent): void {
+function getStackAudioParams(amount: number): { volume: number; playbackRate: number } {
+  const tier = Math.min(4, Math.max(0, Math.floor((amount - 2) / 2)));
+  return {
+    volume: Math.min(1.0, 0.65 + tier * 0.11),
+    playbackRate: Math.min(1.24, 1.0 + tier * 0.065),
+  };
+}
+
+function playUnoEventAudio(
+  ev: UnoLogEvent,
+  eventSounds?: MatchEventSounds,
+  enableMemeSfx = true
+): void {
+  const sounds: MatchEventSounds = {
+    ...DEFAULT_MATCH_EVENT_SOUNDS,
+    ...(eventSounds ?? {}),
+  };
+  const playSlot = (slot: EventSoundSlot, stackAmount = 0) => {
+    if (!enableMemeSfx) return;
+    const clipId = sounds[slot];
+    if (!clipId || clipId === 'none') return;
+    const params = stackAmount >= 2 ? getStackAudioParams(stackAmount) : { volume: 0.68, playbackRate: 1.0 };
+    soundEngine.playSoundboardClip(clipId, params);
+  };
+
   switch (ev.kind) {
     case 'play':
       soundEngine.playCardSnap();
@@ -25,49 +55,70 @@ function playUnoEventAudio(ev: UnoLogEvent): void {
     case 'draw':
       if ((ev.amount ?? 1) >= 2) {
         soundEngine.playCardPenalty();
+        if ((ev.amount ?? 0) >= 6) soundEngine.playStackBoom(ev.amount ?? 6);
       } else {
         soundEngine.playCardDraw();
       }
       break;
     case 'skip':
       soundEngine.playCardSkip();
+      playSlot('skip');
       break;
     case 'reverse':
       soundEngine.playCardReverse();
+      playSlot('reverse');
       break;
-    case 'draw2':
-    case 'stack':
+    case 'draw2': {
+      const amt = ev.amount ?? 2;
       soundEngine.playCardPenalty();
+      soundEngine.playStackBoom(amt);
+      playSlot(amt >= 4 ? 'draw4' : 'draw2', amt);
       break;
+    }
+    case 'stack': {
+      const amt = ev.amount ?? 4;
+      soundEngine.playCardPenalty();
+      soundEngine.playStackBoom(amt);
+      playSlot(amt >= 4 ? 'draw4' : 'draw2', amt);
+      break;
+    }
     case 'wild':
       soundEngine.playWildChime();
+      playSlot('wild');
       break;
-    case 'wild4':
+    case 'wild4': {
+      const amt = ev.amount ?? 4;
       soundEngine.playWildChime();
       soundEngine.playCardPenalty();
+      soundEngine.playStackBoom(amt);
+      playSlot('draw4', amt);
       break;
+    }
     case 'uno':
       soundEngine.playUnoShout();
       break;
     case 'catch':
+    case 'power_penalty':
       soundEngine.playUnoCatch();
+      playSlot('unoCatch', 4);
       break;
     case 'challenge_win':
       soundEngine.playBuy();
+      playSlot('unoCatch', 4);
       break;
     case 'challenge_fail':
       soundEngine.playCardPenalty();
+      soundEngine.playStackBoom(6);
+      playSlot('draw4', 6);
       break;
     case 'reshuffle':
       soundEngine.playCardDraw();
       soundEngine.playCardReverse();
       break;
-    case 'power_penalty':
-      soundEngine.playUnoCatch();
-      break;
     case 'round_over':
     case 'game_over':
       soundEngine.playVictory();
+      playSlot('win');
       break;
     default:
       break;
@@ -87,13 +138,19 @@ export const UnoShell: React.FC<UnoShellProps> = ({
   const [joinError, setJoinError] = useState<string | null>(null);
   const [latestToast, setLatestToast] = useState<string | null>(null);
   const [muted, setMuted] = useState(() => soundEngine.isMuted());
+  const [eventMemeEnabled, setEventMemeEnabled] = useState(true);
+  const [soundCooldownUntil, setSoundCooldownUntil] = useState(0);
   const [viewMode, setViewMode] = useState<'3d' | '2d'>('3d');
   const clientRef = useRef<UnoCloudClient | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const autoJoinedRef = useRef(false);
   const packetSeqRef = useRef(0);
   const viewModeRef = useRef(viewMode);
+  const eventMemeRef = useRef(eventMemeEnabled);
+  const latestEventSoundsRef = useRef<MatchEventSounds | undefined>(undefined);
   viewModeRef.current = viewMode;
+  eventMemeRef.current = eventMemeEnabled;
+  latestEventSoundsRef.current = roomState?.eventSounds;
 
   const showToast = useCallback((text: string) => {
     setLatestToast(text);
@@ -130,7 +187,7 @@ export const UnoShell: React.FC<UnoShellProps> = ({
             const last = events[events.length - 1];
             showToast(last.message);
             for (const ev of events) {
-              playUnoEventAudio(ev);
+              playUnoEventAudio(ev, nextState.eventSounds, eventMemeRef.current);
             }
           }
         },
@@ -187,10 +244,19 @@ export const UnoShell: React.FC<UnoShellProps> = ({
 
   const handleSendSound = useCallback(
     (soundId: string) => {
+      if (Date.now() < soundCooldownUntil) return;
       soundEngine.playSoundboardClip(soundId);
+      setSoundCooldownUntil(Date.now() + SOUNDBOARD_COOLDOWN_MS);
       clientRef.current?.broadcastSoundboard(soundId, profile.id, profile.name);
     },
-    [profile.id, profile.name]
+    [profile.id, profile.name, soundCooldownUntil]
+  );
+
+  const handleSetEventSound = useCallback(
+    (slot: EventSoundSlot, soundId: string) => {
+      handleAction({ type: 'SET_EVENT_SOUND', playerId: profile.id, slot, soundId });
+    },
+    [handleAction, profile.id]
   );
 
   const handleToggleMute = useCallback(() => {
@@ -211,7 +277,7 @@ export const UnoShell: React.FC<UnoShellProps> = ({
       const last = events[events.length - 1];
       showToast(last.message);
       for (const ev of events) {
-        playUnoEventAudio(ev);
+        playUnoEventAudio(ev, latestEventSoundsRef.current, eventMemeRef.current);
       }
     },
     [showToast]
@@ -263,6 +329,10 @@ export const UnoShell: React.FC<UnoShellProps> = ({
         onAction={handleAction}
         onLeave={handleExit}
         onSendSound={handleSendSound}
+        onSetEventSound={handleSetEventSound}
+        soundCooldownUntil={soundCooldownUntil}
+        eventMemeEnabled={eventMemeEnabled}
+        onToggleEventMemes={() => setEventMemeEnabled((v) => !v)}
         onStepStart={handleStepStart}
         muted={muted}
         onToggleMute={handleToggleMute}
@@ -284,6 +354,10 @@ export const UnoShell: React.FC<UnoShellProps> = ({
       onAction={handleAction}
       onLeave={handleExit}
       onSendSound={handleSendSound}
+      onSetEventSound={handleSetEventSound}
+      soundCooldownUntil={soundCooldownUntil}
+      eventMemeEnabled={eventMemeEnabled}
+      onToggleEventMemes={() => setEventMemeEnabled((v) => !v)}
       muted={muted}
       onToggleMute={handleToggleMute}
       onSwitchTo3D={() => setViewMode('3d')}

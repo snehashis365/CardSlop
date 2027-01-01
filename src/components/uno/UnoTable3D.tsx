@@ -15,8 +15,10 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
-import { SOUNDBOARD_CLIPS, SOUNDBOARD_COOLDOWN_MS } from '../../game/soundboardData';
+import type { EventSoundSlot } from '../../game/soundboardData';
 import { Uno3DStage } from '../../three/Uno3DStage';
+import { UnoSoundboardPane } from './UnoSoundboardPane';
+import { soundEngine } from '../../services/audio';
 import { isWildCard } from '../../uno/deck';
 import {
   UNO_COLORS,
@@ -41,6 +43,10 @@ interface UnoTable3DProps {
   onAction: (action: UnoAction) => void;
   onLeave: () => void;
   onSendSound: (soundId: string) => void;
+  onSetEventSound: (slot: EventSoundSlot, soundId: string) => void;
+  soundCooldownUntil: number;
+  eventMemeEnabled: boolean;
+  onToggleEventMemes: () => void;
   onStepStart: (events: UnoLogEvent[]) => void;
   muted: boolean;
   onToggleMute: () => void;
@@ -64,6 +70,10 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
   onAction,
   onLeave,
   onSendSound,
+  onSetEventSound,
+  soundCooldownUntil,
+  eventMemeEnabled,
+  onToggleEventMemes,
   onStepStart,
   muted,
   onToggleMute,
@@ -78,7 +88,6 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
   const [isAnimating, setIsAnimating] = useState(false);
   const [pickingWildCardId, setPickingWildCardId] = useState<string | null>(null);
   const [showSoundboard, setShowSoundboard] = useState(false);
-  const [soundCooldownUntil, setSoundCooldownUntil] = useState(0);
   const [copiedCode, setCopiedCode] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const lastPacketSeqRef = useRef(-1);
@@ -357,38 +366,17 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
       </header>
 
       {/* Soundboard popover */}
-      {showSoundboard && (
-        <div className="absolute right-3 top-14 z-40 w-80 max-w-[92vw] vp-modal-in">
-          <div className="rounded-2xl bg-[#181c24]/95 border border-white/15 shadow-2xl overflow-hidden backdrop-blur-md">
-            <div className="flex items-center justify-between px-3 py-2 border-b border-white/10">
-              <span className="text-xs font-semibold text-slate-200">Soundboard</span>
-              <button
-                type="button"
-                onClick={() => setShowSoundboard(false)}
-                className="p-1 text-slate-400 hover:text-white"
-              >
-                <X size={14} />
-              </button>
-            </div>
-            <div className="p-2.5 max-h-72 overflow-y-auto vp-scroll grid grid-cols-2 gap-1.5">
-              {SOUNDBOARD_CLIPS.map((clip) => (
-                <button
-                  key={clip.id}
-                  type="button"
-                  disabled={soundCooldownUntil > nowMs}
-                  onClick={() => {
-                    onSendSound(clip.id);
-                    setSoundCooldownUntil(Date.now() + SOUNDBOARD_COOLDOWN_MS);
-                  }}
-                  className="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-amber-500/20 disabled:opacity-45 border border-white/10 text-[11px] font-medium text-slate-200 text-left truncate transition"
-                >
-                  {clip.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
+      <UnoSoundboardPane
+        open={showSoundboard}
+        onClose={() => setShowSoundboard(false)}
+        cooldownUntil={soundCooldownUntil}
+        eventMemeEnabled={eventMemeEnabled}
+        onToggleEventMemes={onToggleEventMemes}
+        matchEventSounds={view.eventSounds}
+        onSetEventSound={onSetEventSound}
+        onPlaySound={onSendSound}
+        onPreviewSound={(id) => soundEngine.playSoundboardClip(id)}
+      />
 
       {/* Pending draw stack + Toast floating just below top bar */}
       <div className="relative z-20 flex flex-col items-center gap-1.5 pointer-events-none mt-1">

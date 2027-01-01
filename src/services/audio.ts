@@ -81,10 +81,15 @@ class SoundEngine {
     return promise;
   }
 
-  playSoundboardClip(soundId: string) {
-    if (this.muted || typeof window === 'undefined') return;
+  playSoundboardClip(
+    soundId: string,
+    opts?: { volume?: number; playbackRate?: number }
+  ) {
+    if (this.muted || typeof window === 'undefined' || soundId === 'none') return;
     const clip = getSoundboardClip(soundId);
     if (!clip) return;
+    const volume = Math.min(1, Math.max(0.1, opts?.volume ?? 0.72));
+    const playbackRate = Math.min(1.35, Math.max(0.75, opts?.playbackRate ?? 1.0));
     const resolvedUrl = new URL(clip.file, document.baseURI).href;
     const ctx = this.ensureContext();
     if (ctx) {
@@ -92,8 +97,9 @@ class SoundEngine {
       if (cached) {
         const src = ctx.createBufferSource();
         src.buffer = cached;
+        src.playbackRate.value = playbackRate;
         const gain = ctx.createGain();
-        gain.gain.value = 0.72;
+        gain.gain.value = volume;
         src.connect(gain);
         gain.connect(ctx.destination);
         src.start();
@@ -103,8 +109,9 @@ class SoundEngine {
         if (this.muted || !buf || !this.ctx) return;
         const src = this.ctx.createBufferSource();
         src.buffer = buf;
+        src.playbackRate.value = playbackRate;
         const gain = this.ctx.createGain();
-        gain.gain.value = 0.72;
+        gain.gain.value = volume;
         src.connect(gain);
         gain.connect(this.ctx.destination);
         src.start();
@@ -113,10 +120,20 @@ class SoundEngine {
     }
     try {
       const audio = new Audio(resolvedUrl);
-      audio.volume = 0.72;
+      audio.volume = volume;
+      audio.playbackRate = playbackRate;
       void audio.play().catch(() => {});
     } catch {
       // ignore
+    }
+  }
+
+  playStackBoom(stackAmount: number) {
+    const level = Math.min(4, Math.max(1, Math.floor(stackAmount / 2)));
+    const vol = Math.min(0.11, 0.045 + level * 0.016);
+    this.tone(110 + level * 10, 0.14 + level * 0.04, 'sine', vol, 42);
+    if (stackAmount >= 6) {
+      this.tone(190, 0.18, 'sawtooth', 0.04, 65, 0.04);
     }
   }
 
