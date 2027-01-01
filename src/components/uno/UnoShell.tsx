@@ -12,6 +12,7 @@ import { setRoomHash } from '../../services/profile';
 import { triggerHaptic } from '../../services/haptics';
 import { UnoCloudClient } from '../../services/unoCloud';
 import type { UnoAction, UnoClientView, UnoLogEvent } from '../../uno/types';
+import type { CardSlopTheme } from '../../services/theme';
 import { UnoLobbyModal } from './UnoLobbyModal';
 import { UnoTable3D, type UnoAnimPacket } from './UnoTable3D';
 
@@ -19,6 +20,8 @@ interface UnoShellProps {
   profile: LocalProfile;
   cloudServerUrl: string;
   initialRoomId?: string | null;
+  theme: CardSlopTheme;
+  onToggleTheme: () => void;
   onUpdateProfile?: (patch: Partial<LocalProfile>) => void;
   onExitToVibePoly: () => void;
 }
@@ -134,6 +137,8 @@ export const UnoShell: React.FC<UnoShellProps> = ({
   profile,
   cloudServerUrl,
   initialRoomId = null,
+  theme,
+  onToggleTheme,
   onUpdateProfile,
   onExitToVibePoly,
 }) => {
@@ -311,6 +316,8 @@ export const UnoShell: React.FC<UnoShellProps> = ({
         onAction={handleAction}
         onUpdateProfile={handleProfileChange}
         onSwitchToVibePoly={handleExit}
+        theme={theme}
+        onToggleTheme={onToggleTheme}
       />
     );
   }
@@ -318,13 +325,13 @@ export const UnoShell: React.FC<UnoShellProps> = ({
   if (webglError) {
     return (
       <div className="fixed inset-0 flex items-center justify-center comic-bg p-6 text-center">
-        <div className="max-w-sm comic-panel bg-[#fffdf2] p-6 space-y-4">
+        <div className="max-w-sm comic-panel cs-surface p-6 space-y-4">
           <div className="inline-block -skew-x-6 comic-panel-sm bg-[#c81414] px-3 py-1">
             <h2 className="skew-x-6 font-comic text-2xl text-[#ffe100] leading-none uppercase">
               WEBGL REQUIRED!
             </h2>
           </div>
-          <p className="text-sm font-medium text-[#111111]">
+          <p className="text-sm font-medium cs-text">
             CardSlop requires 3D WebGL support to render the tabletop. Enable hardware acceleration or try another browser.
           </p>
           <button
@@ -357,6 +364,8 @@ export const UnoShell: React.FC<UnoShellProps> = ({
       onWebGLFallback={() => setWebglError(true)}
       connectionStatus={connectionStatus}
       latestToast={latestToast}
+      theme={theme}
+      onToggleTheme={onToggleTheme}
     />
   );
 };

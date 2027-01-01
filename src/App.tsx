@@ -1,7 +1,8 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { UnoShell } from './components/uno/UnoShell';
 import type { LocalProfile } from './game/types';
 import { getRoomIdFromHash, loadLocalProfile, saveLocalProfile } from './services/profile';
+import { applyTheme, getInitialTheme, type CardSlopTheme } from './services/theme';
 
 function getDefaultCloudUrl(): string {
   const envUrl = (import.meta as unknown as { env?: Record<string, string> }).env?.VITE_CLOUD_WS_URL;
@@ -14,8 +15,17 @@ function getDefaultCloudUrl(): string {
 
 export default function App() {
   const [profile, setProfile] = useState<LocalProfile>(() => loadLocalProfile());
+  const [theme, setTheme] = useState<CardSlopTheme>(() => getInitialTheme());
   const initialRoomId = useMemo(() => getRoomIdFromHash(), []);
   const cloudServerUrl = useMemo(() => getDefaultCloudUrl(), []);
+
+  useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
+
+  const handleToggleTheme = useCallback(() => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  }, []);
 
   const handleUpdateProfile = useCallback((patch: Partial<LocalProfile>) => {
     setProfile((prev) => {
@@ -26,8 +36,10 @@ export default function App() {
   }, []);
 
   return (
-    <div className="relative w-screen h-screen overflow-hidden bg-[#16191F] text-[#F2F4F7] select-none">
+    <div className="relative w-screen h-screen overflow-hidden bg-[#19121f] text-[#faf6e3] select-none">
       <UnoShell
+        theme={theme}
+        onToggleTheme={handleToggleTheme}
         profile={profile}
         cloudServerUrl={cloudServerUrl}
         initialRoomId={initialRoomId}

@@ -320,8 +320,8 @@ export class Uno3DStage {
 
     this.buildTable();
 
-    // Glowing active-color inlaid ring
-    const ringGeo = new THREE.RingGeometry(2.05, 2.22, 72);
+    // Glowing active-color inlaid ring (sits cleanly INSIDE the direction arrows)
+    const ringGeo = new THREE.RingGeometry(1.82, 1.92, 72);
     ringGeo.rotateX(-Math.PI / 2);
     this.glowRingMat = new THREE.MeshBasicMaterial({
       color: this.targetGlowColor.clone(),
@@ -334,19 +334,19 @@ export class Uno3DStage {
     glowRing.position.set(0, 0.02, -0.1);
     this.scene.add(glowRing);
 
-    // Prominent flat Y-axis rotating direction arrows ring
-    const arrowGeo = new THREE.PlaneGeometry(5.45, 5.45);
+    // Prominent flat Y-axis rotating 2-arrow ring (clearly outside glowRing, no overlap!)
+    const arrowGeo = new THREE.PlaneGeometry(6.05, 6.05);
     arrowGeo.rotateX(-Math.PI / 2);
     this.arrowRingMat = new THREE.MeshBasicMaterial({
       map: this.textures.getDirectionArrowTexture(1),
       color: this.targetGlowColor.clone(),
       transparent: true,
-      opacity: 0.88,
+      opacity: 0.96,
       depthWrite: false,
       toneMapped: false,
     });
     this.arrowRingMesh = new THREE.Mesh(arrowGeo, this.arrowRingMat);
-    this.arrowRingMesh.position.set(0, 0.025, -0.1);
+    this.arrowRingMesh.position.set(0, 0.045, -0.1);
     this.scene.add(this.arrowRingMesh);
 
     // Re-render opponent nameplates cleanly once any VibePoly avatar image finishes decoding

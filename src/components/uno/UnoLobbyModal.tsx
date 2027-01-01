@@ -6,7 +6,9 @@ import {
   Copy,
   Crown,
   Edit3,
+  Moon,
   Plus,
+  Sun,
   Trash2,
   X,
   Zap,
@@ -15,6 +17,7 @@ import { BOT_NAME_POOL } from '../../game/bot';
 import { PLAYER_ACCENT_COLORS } from '../../game/boardData';
 import type { LocalProfile } from '../../game/types';
 import { compressAvatarFile } from '../../services/profile';
+import type { CardSlopTheme } from '../../services/theme';
 import type { UnoAction, UnoClientView, UnoRules } from '../../uno/types';
 
 interface UnoLobbyModalProps {
@@ -22,6 +25,8 @@ interface UnoLobbyModalProps {
   roomState: UnoClientView | null;
   connectionStatus: string;
   joinError: string | null;
+  theme: CardSlopTheme;
+  onToggleTheme: () => void;
   onCreateRoom: () => void;
   onJoinRoom: (roomId: string) => void;
   onLeaveRoom: () => void;
@@ -40,13 +45,13 @@ const ToggleSwitch: React.FC<{
     disabled={disabled}
     onClick={() => onChange(!checked)}
     className={[
-      'relative w-12 h-7 border-[2.5px] border-[#111111] transition-colors shrink-0 flex items-center px-0.5',
-      checked ? 'bg-[#00d26a] justify-end' : 'bg-[#e5e2d5] justify-start',
+      'relative w-12 h-7 border-[2.5px] border-black transition-colors shrink-0 flex items-center px-0.5',
+      checked ? 'bg-[#00d26a] justify-end' : 'bg-[var(--cs-toggle-off)] justify-start',
       disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer',
     ].join(' ')}
     aria-pressed={checked}
   >
-    <span className="w-5 h-5 bg-[#111111] block" />
+    <span className="w-5 h-5 bg-[#faf6e3] border-2 border-black block" />
   </button>
 );
 
@@ -55,6 +60,8 @@ export const UnoLobbyModal: React.FC<UnoLobbyModalProps> = ({
   roomState,
   connectionStatus,
   joinError,
+  theme,
+  onToggleTheme,
   onCreateRoom,
   onJoinRoom,
   onLeaveRoom,
@@ -132,48 +139,64 @@ export const UnoLobbyModal: React.FC<UnoLobbyModalProps> = ({
   const freq = roomState?.rules.powerCardFrequency ?? 1;
 
   return (
-    <div className="fixed inset-0 z-50 comic-bg text-[#111111] overflow-y-auto vp-scroll p-3 sm:p-5 flex items-start sm:items-center justify-center">
+    <div className="fixed inset-0 z-50 comic-bg cs-text overflow-y-auto vp-scroll p-3 sm:p-5 flex items-start sm:items-center justify-center">
       <div className="w-full max-w-[960px] flex flex-col gap-3.5 my-auto vp-modal-in">
         {/* COMIC MASTHEAD */}
-        <header className="comic-panel bg-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+        <header className="comic-panel cs-surface px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="bg-[#c81414] text-[#ffe100] px-3.5 py-1 border-[3px] border-[#111111] shadow-[4px_4px_0_#111111] -skew-x-6 flex items-center gap-1.5">
+            <div className="bg-[#c81414] text-[#ffe100] px-3.5 py-1 border-[3px] border-black shadow-[4px_4px_0_#000] -skew-x-6 flex items-center gap-1.5">
               <Zap size={20} fill="currentColor" strokeWidth={2.5} />
               <span className="font-comic text-2xl sm:text-3xl leading-none">CardSlop</span>
             </div>
-            <span className="hidden sm:inline-block bg-[#00c2ff] text-[#111111] font-mono font-bold text-[11px] px-2.5 py-1 border-[2.5px] border-[#111111] shadow-[3px_3px_0_#111111]">
+            <span className="hidden sm:inline-block bg-[#00c2ff] text-[#111111] font-mono font-bold text-[11px] px-2.5 py-1 border-[2.5px] border-black shadow-[3px_3px_0_#000]">
               Cloud · Hidden Hands
             </span>
           </div>
 
-          {roomState ? (
-            <div className="flex items-center gap-2 bg-[#ffe100] border-[3px] border-[#111111] px-2.5 py-1">
-              <span className="font-mono text-[10px] font-bold uppercase hidden sm:inline">ISSUE #</span>
-              <span className="font-mono text-xs sm:text-sm font-bold tabular-nums">
-                {roomState.roomId}
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              className="comic-btn p-2 cs-surface-alt flex items-center justify-center"
+              title={theme === 'dark' ? 'Switch to Daylight Issue (Light)' : 'Switch to Midnight Issue (Dark)'}
+              aria-label="Toggle light or dark theme"
+            >
+              {theme === 'dark' ? (
+                <Sun size={16} className="text-[#ffe100]" strokeWidth={2.5} />
+              ) : (
+                <Moon size={16} className="text-[#111111]" strokeWidth={2.5} />
+              )}
+            </button>
+
+            {roomState ? (
+              <div className="flex items-center gap-2 bg-[#ffe100] text-[#111111] border-[3px] border-black px-2.5 py-1">
+                <span className="font-mono text-[10px] font-bold uppercase hidden sm:inline">ISSUE #</span>
+                <span className="font-mono text-xs sm:text-sm font-bold tabular-nums">
+                  {roomState.roomId}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleCopy}
+                  className="bg-[#111111] text-[#ffe100] font-mono text-[11px] font-bold px-2 py-1 flex items-center gap-1 cursor-pointer"
+                >
+                  {copied ? <Check size={12} /> : <Copy size={12} />}
+                  <span>{copied ? 'COPIED' : 'COPY'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onLeaveRoom}
+                  className="bg-[#c81414] text-white border-2 border-black p-1 cursor-pointer"
+                  title="Leave room"
+                >
+                  <X size={13} strokeWidth={3} />
+                </button>
+              </div>
+            ) : (
+              <span className="font-mono text-[11px] font-bold uppercase bg-[#ffe100] text-[#111111] border-[2.5px] border-black px-2.5 py-1">
+                2–8 PLAYERS
               </span>
-              <button
-                type="button"
-                onClick={handleCopy}
-                className="bg-[#111111] text-[#ffe100] font-mono text-[11px] font-bold px-2 py-1 flex items-center gap-1 cursor-pointer"
-              >
-                {copied ? <Check size={12} /> : <Copy size={12} />}
-                <span>{copied ? 'COPIED' : 'COPY'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={onLeaveRoom}
-                className="bg-[#c81414] text-white border-2 border-[#111111] p-1 cursor-pointer"
-                title="Leave room"
-              >
-                <X size={13} strokeWidth={3} />
-              </button>
-            </div>
-          ) : (
-            <span className="font-mono text-[11px] font-bold uppercase bg-[#ffe100] border-[2.5px] border-[#111111] px-2.5 py-1">
-              2–8 PLAYERS
-            </span>
-          )}
+            )}
+          </div>
         </header>
 
         {!roomState ? (
@@ -182,19 +205,19 @@ export const UnoLobbyModal: React.FC<UnoLobbyModalProps> = ({
             {/* Hero Ticket */}
             <section className="md:col-span-5 comic-panel halftone-yellow p-5 flex flex-col justify-between gap-4">
               <div className="flex items-center justify-between">
-                <span className="bg-[#111111] text-white font-comic text-base px-2.5 py-0.5">
+                <span className="bg-[#111111] text-[#ffe100] font-comic text-base px-2.5 py-0.5">
                   HERO TICKET
                 </span>
-                <span className="bg-[#c81414] text-white font-comic text-base px-2.5 py-0.5 border-2 border-[#111111] rotate-3">
+                <span className="bg-[#c81414] text-white font-comic text-base px-2.5 py-0.5 border-2 border-black rotate-3">
                   READY!
                 </span>
               </div>
 
-              <div className="flex items-center gap-3 bg-white border-[3px] border-[#111111] p-3 shadow-[4px_4px_0_#111111]">
+              <div className="flex items-center gap-3 cs-surface border-[3px] border-black p-3 shadow-[4px_4px_0_#000]">
                 <button
                   type="button"
                   onClick={() => avatarInputRef.current?.click()}
-                  className="relative w-14 h-14 border-[3px] border-[#111111] flex items-center justify-center font-comic text-2xl text-white shrink-0 overflow-hidden group cursor-pointer"
+                  className="relative w-14 h-14 border-[3px] border-black flex items-center justify-center font-comic text-2xl text-white shrink-0 overflow-hidden group cursor-pointer"
                   style={{ background: profile.accentColor }}
                   title="Change shared VibePoly avatar"
                 >
@@ -215,7 +238,7 @@ export const UnoLobbyModal: React.FC<UnoLobbyModalProps> = ({
                   onChange={(e) => void handleAvatarUpload(e.target.files?.[0])}
                 />
                 <div className="flex-1 min-w-0">
-                  <span className="block font-mono text-[10px] font-bold uppercase text-[#111111]/70">
+                  <span className="block font-mono text-[10px] font-bold uppercase cs-muted">
                     Shared VibePoly Alias
                   </span>
                   <input
@@ -223,10 +246,10 @@ export const UnoLobbyModal: React.FC<UnoLobbyModalProps> = ({
                     maxLength={20}
                     value={profile.name}
                     onChange={(e) => onUpdateProfile?.({ name: e.target.value })}
-                    className="w-full bg-transparent border-0 border-b-[3px] border-[#111111] focus:border-[#c81414] focus:outline-none p-0 font-comic text-2xl text-[#111111]"
+                    className="w-full bg-transparent border-0 border-b-[3px] cs-divider focus:border-[#c81414] focus:outline-none p-0 font-comic text-2xl cs-text"
                   />
                 </div>
-                <Edit3 size={16} className="shrink-0" />
+                <Edit3 size={16} className="shrink-0 cs-text" />
               </div>
 
               <p className="text-xs font-bold leading-snug">
@@ -235,21 +258,21 @@ export const UnoLobbyModal: React.FC<UnoLobbyModalProps> = ({
             </section>
 
             {/* Create / Join Panel */}
-            <section className="md:col-span-7 comic-panel bg-white p-5 sm:p-6 flex flex-col justify-between gap-4">
+            <section className="md:col-span-7 comic-panel cs-surface p-5 sm:p-6 flex flex-col justify-between gap-4">
               <div className="flex items-center justify-center gap-2 py-2">
                 {['#e81123', '#ffe100', '#00a651', '#0072ce'].map((hex, i) => (
                   <div
                     key={hex}
-                    className="w-11 h-16 border-[3px] border-[#111111] shadow-[3px_3px_0_#111111] flex items-center justify-center"
+                    className="w-11 h-16 border-[3px] border-black shadow-[3px_3px_0_#000] flex items-center justify-center"
                     style={{ background: hex, transform: `rotate(${(i - 1.5) * 9}deg)` }}
                   >
-                    <span className="w-6 h-9 -rotate-[18deg] rounded-[50%] bg-white border-2 border-[#111111] block" />
+                    <span className="w-6 h-9 -rotate-[18deg] rounded-[50%] bg-[#fffdf2] border-2 border-black block" />
                   </div>
                 ))}
               </div>
 
               {joinError && (
-                <div className="bg-[#ff2e2e] text-white font-bold text-xs px-3 py-2 border-[3px] border-[#111111] shadow-[3px_3px_0_#111111]">
+                <div className="bg-[#ff2e2e] text-white font-bold text-xs px-3 py-2 border-[3px] border-black shadow-[3px_3px_0_#000]">
                   {joinError}
                 </div>
               )}
@@ -263,10 +286,10 @@ export const UnoLobbyModal: React.FC<UnoLobbyModalProps> = ({
                 {connectionStatus === 'connecting' ? 'SHUFFLING...' : 'CREATE ROOM!'}
               </button>
 
-              <div className="flex items-center gap-2 font-mono text-[10px] font-bold uppercase text-[#111111]/60">
-                <div className="flex-1 h-[3px] bg-[#111111]" />
+              <div className="flex items-center gap-2 font-mono text-[10px] font-bold uppercase cs-muted">
+                <div className="flex-1 h-[2.5px] bg-[var(--cs-divider)]" />
                 <span>OR JOIN ISSUE #</span>
-                <div className="flex-1 h-[3px] bg-[#111111]" />
+                <div className="flex-1 h-[2.5px] bg-[var(--cs-divider)]" />
               </div>
 
               <div className="flex gap-2">
@@ -278,7 +301,7 @@ export const UnoLobbyModal: React.FC<UnoLobbyModalProps> = ({
                     if (e.key === 'Enter' && joinCode) onJoinRoom(joinCode);
                   }}
                   placeholder="delta-4821"
-                  className="flex-1 px-3 py-2.5 bg-[#fffdf2] border-[3px] border-[#111111] font-mono text-sm font-bold text-[#111111] placeholder:text-[#111111]/40 focus:outline-none focus:bg-[#ffe100]/30"
+                  className="flex-1 px-3 py-2.5 cs-surface-alt border-[3px] border-black font-mono text-sm font-bold cs-text placeholder:opacity-45 focus:outline-none"
                 />
                 <button
                   type="button"
@@ -298,18 +321,18 @@ export const UnoLobbyModal: React.FC<UnoLobbyModalProps> = ({
             <section className="md:col-span-5 flex flex-col gap-3.5">
               <div className="comic-panel halftone-yellow p-3.5 flex flex-col gap-2">
                 <div className="flex items-center justify-between">
-                  <span className="bg-[#111111] text-white font-comic text-sm px-2 py-0.5">
+                  <span className="bg-[#111111] text-[#ffe100] font-comic text-sm px-2 py-0.5">
                     HERO TICKET
                   </span>
                   {isHost && (
-                    <span className="bg-[#c81414] text-white font-comic text-sm px-2.5 py-0.5 border-2 border-[#111111] rotate-3">
+                    <span className="bg-[#c81414] text-white font-comic text-sm px-2.5 py-0.5 border-2 border-black rotate-3">
                       HOST!
                     </span>
                   )}
                 </div>
-                <div className="flex items-center gap-2.5 bg-white border-[3px] border-[#111111] p-2 shadow-[3px_3px_0_#111111]">
+                <div className="flex items-center gap-2.5 cs-surface border-[3px] border-black p-2 shadow-[3px_3px_0_#000]">
                   <div
-                    className="w-10 h-10 border-[2.5px] border-[#111111] flex items-center justify-center font-comic text-lg text-white shrink-0 overflow-hidden"
+                    className="w-10 h-10 border-[2.5px] border-black flex items-center justify-center font-comic text-lg text-white shrink-0 overflow-hidden"
                     style={{ background: profile.accentColor }}
                   >
                     {profile.avatarDataUrl ? (
@@ -319,15 +342,15 @@ export const UnoLobbyModal: React.FC<UnoLobbyModalProps> = ({
                     )}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className="font-mono text-[9px] font-bold uppercase text-[#111111]/60">
+                    <div className="font-mono text-[9px] font-bold uppercase cs-muted">
                       {roomState.players.length} / {roomState.rules.maxPlayers} SEATS
                     </div>
-                    <div className="font-comic text-xl leading-tight truncate">{profile.name}</div>
+                    <div className="font-comic text-xl leading-tight truncate cs-text">{profile.name}</div>
                   </div>
                 </div>
               </div>
 
-              <div className="comic-panel bg-white p-3.5 flex-1 flex flex-col gap-2.5">
+              <div className="comic-panel cs-surface p-3.5 flex-1 flex flex-col gap-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-comic text-xl tracking-wide">SEAT ROSTER</span>
                   {isHost && roomState.players.length < roomState.rules.maxPlayers && (
@@ -345,11 +368,11 @@ export const UnoLobbyModal: React.FC<UnoLobbyModalProps> = ({
                   {roomState.players.map((p) => (
                     <div
                       key={p.id}
-                      className="flex items-center justify-between px-2.5 py-1.5 bg-[#fffdf2] border-[2.5px] border-[#111111] shadow-[2px_2px_0_#111111]"
+                      className="flex items-center justify-between px-2.5 py-1.5 cs-surface-alt border-[2.5px] border-black shadow-[2px_2px_0_#000]"
                     >
                       <div className="flex items-center gap-2 min-w-0">
                         <div
-                          className="w-7 h-7 border-2 border-[#111111] flex items-center justify-center text-[10px] font-black text-white shrink-0 overflow-hidden"
+                          className="w-7 h-7 border-2 border-black flex items-center justify-center text-[10px] font-black text-white shrink-0 overflow-hidden"
                           style={{ background: p.accentColor }}
                         >
                           {p.isBot ? (
@@ -366,14 +389,14 @@ export const UnoLobbyModal: React.FC<UnoLobbyModalProps> = ({
                             BOT
                           </span>
                         )}
-                        {p.isHost && <Crown size={13} className="text-[#c81414] shrink-0" />}
+                        {p.isHost && <Crown size={13} className="text-[#ffe100] drop-shadow-[1px_1px_0_#000] shrink-0" />}
                       </div>
 
                       {isHost && p.isBot && (
                         <button
                           type="button"
                           onClick={() => onAction({ type: 'LEAVE_LOBBY', playerId: p.id })}
-                          className="p-1 text-[#c81414] hover:bg-[#ff2e2e]/15 cursor-pointer"
+                          className="p-1 text-[#ff2e2e] hover:bg-[#ff2e2e]/20 cursor-pointer"
                           title="Remove bot"
                         >
                           <Trash2 size={13} strokeWidth={2.5} />
@@ -386,14 +409,14 @@ export const UnoLobbyModal: React.FC<UnoLobbyModalProps> = ({
             </section>
 
             {/* RIGHT: House Rules + Big Deal CTA */}
-            <section className="md:col-span-7 comic-panel bg-white p-4 flex flex-col justify-between gap-3">
-              <div className="flex items-center justify-between gap-2 border-b-[3px] border-[#111111] pb-2">
+            <section className="md:col-span-7 comic-panel cs-surface p-4 flex flex-col justify-between gap-3">
+              <div className="flex items-center justify-between gap-2 border-b-[3px] cs-divider pb-2">
                 <span className="font-comic text-2xl tracking-wide">HOUSE RULES</span>
                 {isHost && (
                   <button
                     type="button"
                     onClick={applyOfficialPreset}
-                    className="comic-btn px-2.5 py-1 bg-[#ffe100] font-mono text-[10px] font-bold uppercase"
+                    className="comic-btn px-2.5 py-1 bg-[#ffe100] text-[#111111] font-mono text-[10px] font-bold uppercase"
                   >
                     Strict Official
                   </button>
@@ -401,7 +424,7 @@ export const UnoLobbyModal: React.FC<UnoLobbyModalProps> = ({
               </div>
 
               <div className="space-y-2 text-xs">
-                <div className="flex items-center justify-between gap-2 p-2 bg-[#fffdf2] border-2 border-[#111111]">
+                <div className="flex items-center justify-between gap-2 p-2 cs-surface-alt border-2 border-black">
                   <span className="font-bold">Allow stacking (+2 / +4)</span>
                   <ToggleSwitch
                     checked={roomState.rules.allowStacking}
@@ -409,7 +432,7 @@ export const UnoLobbyModal: React.FC<UnoLobbyModalProps> = ({
                     onChange={(v) => updateRule('allowStacking', v)}
                   />
                 </div>
-                <div className="flex items-center justify-between gap-2 p-2 bg-[#fffdf2] border-2 border-[#111111]">
+                <div className="flex items-center justify-between gap-2 p-2 cs-surface-alt border-2 border-black">
                   <span className="font-bold">Draw until playable</span>
                   <ToggleSwitch
                     checked={roomState.rules.drawUntilPlayable}
@@ -417,10 +440,10 @@ export const UnoLobbyModal: React.FC<UnoLobbyModalProps> = ({
                     onChange={(v) => updateRule('drawUntilPlayable', v)}
                   />
                 </div>
-                <div className="flex items-center justify-between gap-2 p-2 bg-[#fffdf2] border-2 border-[#111111]">
+                <div className="flex items-center justify-between gap-2 p-2 cs-surface-alt border-2 border-black">
                   <div>
                     <span className="font-bold block">Wild +4 Challenge rule</span>
-                    <span className="text-[10px] font-mono text-[#111111]/65">
+                    <span className="text-[10px] font-mono cs-muted">
                       Off = auto-deals +4 if no counter
                     </span>
                   </div>
@@ -430,7 +453,7 @@ export const UnoLobbyModal: React.FC<UnoLobbyModalProps> = ({
                     onChange={(v) => updateRule('allowWild4Challenge', v)}
                   />
                 </div>
-                <div className="flex items-center justify-between gap-2 p-2 bg-[#fffdf2] border-2 border-[#111111]">
+                <div className="flex items-center justify-between gap-2 p-2 cs-surface-alt border-2 border-black">
                   <span className="font-bold">UNO Call &amp; +2 Catch</span>
                   <ToggleSwitch
                     checked={roomState.rules.unoCallEnabled}
@@ -438,7 +461,7 @@ export const UnoLobbyModal: React.FC<UnoLobbyModalProps> = ({
                     onChange={(v) => updateRule('unoCallEnabled', v)}
                   />
                 </div>
-                <div className="flex items-center justify-between gap-2 p-2 bg-[#fffdf2] border-2 border-[#111111]">
+                <div className="flex items-center justify-between gap-2 p-2 cs-surface-alt border-2 border-black">
                   <span className="font-bold">No power card finish (+2 penalty)</span>
                   <ToggleSwitch
                     checked={roomState.rules.disallowPowerCardFinish}
@@ -448,7 +471,7 @@ export const UnoLobbyModal: React.FC<UnoLobbyModalProps> = ({
                 </div>
 
                 {/* Power Card Frequency Comic Slider */}
-                <div className="p-2.5 halftone-yellow border-[2.5px] border-[#111111] space-y-1.5">
+                <div className="p-2.5 halftone-yellow border-[2.5px] border-black space-y-1.5">
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-xs uppercase">Power Card Frequency</span>
                     <span className="font-mono font-bold text-xs bg-[#111111] text-[#ffe100] px-2 py-0.5 tabular-nums">
@@ -484,10 +507,10 @@ export const UnoLobbyModal: React.FC<UnoLobbyModalProps> = ({
                           disabled={!isHost}
                           onClick={() => updateRule('scoreTarget', val)}
                           className={[
-                            'py-1.5 border-[2.5px] border-[#111111] font-mono text-[11px] font-bold cursor-pointer',
+                            'py-1.5 border-[2.5px] border-black font-mono text-[11px] font-bold cursor-pointer',
                             roomState.rules.scoreTarget === val
-                              ? 'bg-[#111111] text-[#ffe100]'
-                              : 'bg-white text-[#111111]',
+                              ? 'bg-[#ffe100] text-[#111111]'
+                              : 'cs-surface-alt cs-text',
                           ].join(' ')}
                         >
                           {val === 0 ? 'Quick' : '500 pts'}
@@ -505,10 +528,10 @@ export const UnoLobbyModal: React.FC<UnoLobbyModalProps> = ({
                           disabled={!isHost}
                           onClick={() => updateRule('turnTimerSec', val)}
                           className={[
-                            'py-1.5 border-[2.5px] border-[#111111] font-mono text-[10px] font-bold cursor-pointer',
+                            'py-1.5 border-[2.5px] border-black font-mono text-[10px] font-bold cursor-pointer',
                             roomState.rules.turnTimerSec === val
-                              ? 'bg-[#111111] text-[#ffe100]'
-                              : 'bg-white text-[#111111]',
+                              ? 'bg-[#ffe100] text-[#111111]'
+                              : 'cs-surface-alt cs-text',
                           ].join(' ')}
                         >
                           {val === 0 ? 'Off' : `${val}s`}
@@ -529,7 +552,7 @@ export const UnoLobbyModal: React.FC<UnoLobbyModalProps> = ({
                   {roomState.players.length < 2 ? 'ADD 1+ PLAYER OR BOT!' : 'DEAL CARDS!'}
                 </button>
               ) : (
-                <div className="text-center font-mono text-xs font-bold uppercase py-2 bg-[#ffe100] border-[2.5px] border-[#111111]">
+                <div className="text-center font-mono text-xs font-bold uppercase py-2 bg-[#ffe100] text-[#111111] border-[2.5px] border-black">
                   Waiting for host to deal...
                 </div>
               )}

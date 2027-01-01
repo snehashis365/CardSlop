@@ -467,20 +467,33 @@ export class UnoTextureCache {
 
     const cx = size / 2;
     const cy = size / 2;
-    const r = 412;
-    ctx.strokeStyle = 'rgba(255,255,255,0.96)';
+    const r = 420;
+    ctx.strokeStyle = 'rgba(255,255,255,0.98)';
     ctx.fillStyle = '#ffffff';
     ctx.lineCap = 'round';
-    ctx.shadowColor = 'rgba(255,255,255,0.72)';
-    ctx.shadowBlur = 20;
+    ctx.shadowColor = 'rgba(0,0,0,0.55)';
+    ctx.shadowBlur = 12;
 
-    // Two clean, well-separated curved arrows (never overlap)
+    // Two bold, widely separated curved arrows (115° each with generous 65° gaps)
     const arcCount = 2;
+    const arcSpan = (115 * Math.PI) / 180;
     for (let i = 0; i < arcCount; i++) {
-      const base = (i * Math.PI * 2) / arcCount;
-      const start = base + 0.44;
-      const end = base + Math.PI - 0.5;
-      ctx.lineWidth = 36;
+      const mid = i * Math.PI;
+      const start = mid - arcSpan / 2;
+      const end = mid + arcSpan / 2;
+
+      // Dark comic outline pass for crisp contrast against felt & ambient glow
+      ctx.save();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = '#111111';
+      ctx.lineWidth = 40;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, start, end);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.lineWidth = 26;
+      ctx.strokeStyle = 'rgba(255,255,255,0.98)';
       ctx.beginPath();
       ctx.arc(cx, cy, r, start, end);
       ctx.stroke();
@@ -494,12 +507,17 @@ export class UnoTextureCache {
       ctx.translate(ax, ay);
       ctx.rotate(tangent);
       ctx.beginPath();
-      ctx.moveTo(68, 0);
-      ctx.lineTo(-28, -48);
-      ctx.lineTo(-10, 0);
-      ctx.lineTo(-28, 48);
+      ctx.moveTo(64, 0);
+      ctx.lineTo(-24, -44);
+      ctx.lineTo(-6, 0);
+      ctx.lineTo(-24, 44);
       ctx.closePath();
+      ctx.fillStyle = '#ffffff';
       ctx.fill();
+      ctx.lineWidth = 8;
+      ctx.strokeStyle = '#111111';
+      ctx.lineJoin = 'round';
+      ctx.stroke();
       ctx.restore();
     }
 

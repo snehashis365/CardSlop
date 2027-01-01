@@ -5,8 +5,10 @@ import {
   Copy,
   Home,
   Layers,
+  Moon,
   ShieldAlert,
   Sparkles,
+  Sun,
   Trophy,
   Volume2,
   VolumeX,
@@ -14,6 +16,7 @@ import {
 } from 'lucide-react';
 import type { EventSoundSlot } from '../../game/soundboardData';
 import { triggerHaptic } from '../../services/haptics';
+import type { CardSlopTheme } from '../../services/theme';
 import { Uno3DStage } from '../../three/Uno3DStage';
 import { UnoSoundboardPane } from './UnoSoundboardPane';
 import { soundEngine } from '../../services/audio';
@@ -51,6 +54,8 @@ interface UnoTable3DProps {
   onWebGLFallback: () => void;
   connectionStatus: string;
   latestToast: string | null;
+  theme: CardSlopTheme;
+  onToggleTheme: () => void;
 }
 
 const COLOR_LABELS: Record<UnoColor, string> = {
@@ -77,6 +82,8 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
   onWebGLFallback,
   connectionStatus,
   latestToast,
+  theme,
+  onToggleTheme,
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const stageRef = useRef<Uno3DStage | null>(null);
@@ -274,7 +281,7 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
           <button
             type="button"
             onClick={onLeave}
-            className="comic-btn flex items-center gap-1.5 px-3 py-2 bg-[#fffdf2] text-[#111111] font-comic text-base uppercase leading-none"
+            className="comic-btn flex items-center gap-1.5 px-3 py-2 cs-surface cs-text font-comic text-base uppercase leading-none"
           >
             <Home size={15} strokeWidth={2.5} />
             <span className="hidden sm:inline">Leave</span>
@@ -299,10 +306,10 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
           </div>
 
           <span
-            className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 comic-panel-sm bg-[#fffdf2] text-[11px] font-black uppercase tracking-wider text-[#111111] leading-none"
+            className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 comic-panel-sm cs-surface text-[11px] font-black uppercase tracking-wider cs-text leading-none"
           >
             <span
-              className="w-3 h-3 border-2 border-[#111111]"
+              className="w-3 h-3 border-2 border-black"
               style={{ background: activeHex }}
             />
             {COLOR_LABELS[view.activeColor]}
@@ -312,10 +319,24 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
         <div className="flex items-center gap-1.5 sm:gap-2 pointer-events-auto">
           <button
             type="button"
+            onClick={onToggleTheme}
+            className="comic-btn p-2.5 min-w-[42px] min-h-[42px] flex items-center justify-center cs-surface"
+            title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+            aria-label="Toggle light or dark theme"
+          >
+            {theme === 'dark' ? (
+              <Sun size={17} strokeWidth={2.5} className="text-[#ffe100]" />
+            ) : (
+              <Moon size={17} strokeWidth={2.5} className="text-[#111111]" />
+            )}
+          </button>
+
+          <button
+            type="button"
             onClick={() => setShowSoundboard((v) => !v)}
             className={[
               'comic-btn p-2.5 min-w-[42px] min-h-[42px] flex items-center justify-center',
-              showSoundboard ? 'bg-[#ffe100] text-[#111111]' : 'bg-[#fffdf2] text-[#111111]',
+              showSoundboard ? 'bg-[#ffe100] text-[#111111]' : 'cs-surface cs-text',
             ].join(' ')}
             title="Soundboard"
           >
@@ -327,7 +348,7 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
             onClick={onToggleMute}
             className={[
               'comic-btn p-2.5 min-w-[42px] min-h-[42px] flex items-center justify-center',
-              muted ? 'bg-[#ff2e2e] text-white' : 'bg-[#fffdf2] text-[#111111]',
+              muted ? 'bg-[#ff2e2e] text-white' : 'cs-surface cs-text',
             ].join(' ')}
             title={muted ? 'Unmute audio' : 'Mute audio'}
           >
@@ -374,7 +395,7 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
           </div>
         )}
         {latestToast && (
-          <div className="comic-panel-sm px-4 py-1.5 bg-[#fffdf2] text-[#111111] text-xs font-extrabold uppercase tracking-wide vp-modal-in">
+          <div className="comic-panel-sm px-4 py-1.5 cs-surface cs-text text-xs font-extrabold uppercase tracking-wide vp-modal-in">
             {latestToast}
           </div>
         )}
@@ -472,8 +493,8 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
           )}
 
           {!isMyTurn && !isAnimating && activePlayerId && view.phase === 'playing' && (
-            <div className="comic-panel-sm px-4 py-2 bg-[#fffdf2] text-[#111111] text-xs font-extrabold uppercase tracking-wide">
-              <span className="bg-[#ffe100] px-1.5 py-0.5 border-2 border-[#111111] mr-1.5">
+            <div className="comic-panel-sm px-4 py-2 cs-surface cs-text text-xs font-extrabold uppercase tracking-wide">
+              <span className="bg-[#ffe100] text-[#111111] px-1.5 py-0.5 border-2 border-black mr-1.5">
                 {view.players.find((p) => p.id === activePlayerId)?.name ?? 'Player'}
               </span>
               &apos;S TURN
@@ -547,7 +568,7 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
               <div className="comic-panel-sm w-14 h-14 bg-[#c81414] flex items-center justify-center mb-3 -rotate-3">
                 <Trophy size={28} strokeWidth={2.5} className="text-[#ffe100]" />
               </div>
-              <h2 className="font-comic text-3xl text-[#111111] uppercase leading-none">
+              <h2 className="font-comic text-3xl uppercase leading-none">
                 {view.phase === 'game_over'
                   ? `${view.lastRoundSummary.winnerName} WINS!`
                   : `ROUND ${view.roundNumber} OVER!`}
@@ -571,25 +592,25 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
                         key={p.id}
                         className={[
                           'comic-panel-sm flex items-center justify-between px-3 py-2 text-xs',
-                          isWinner ? 'bg-[#ffe100] text-[#111111]' : 'bg-white text-[#111111]',
+                          isWinner ? 'bg-[#ffe100] text-[#111111]' : 'cs-surface-alt cs-text',
                         ].join(' ')}
                       >
                         <span className="font-extrabold uppercase flex items-center gap-2">
-                          <span className="font-comic text-base leading-none bg-[#111111] text-[#ffe100] px-1.5 py-0.5">
+                          <span className="font-comic text-base leading-none cs-badge px-1.5 py-0.5">
                             {rankLabel}
                           </span>
                           <span
-                            className="w-3 h-3 border-2 border-[#111111]"
+                            className="w-3 h-3 border-2 border-black"
                             style={{ background: p.accentColor }}
                           />
                           {p.name}
                         </span>
                         <div className="flex items-center gap-2.5 font-mono text-[11px] font-bold tabular-nums">
-                          <span className="text-[#111111]/70">
+                          <span className={isWinner ? 'text-[#111111]/75' : 'cs-muted'}>
                             {view.lastRoundSummary?.remainingCounts[p.id] ?? 0} LEFT
                           </span>
                           {view.rules.scoreTarget > 0 && (
-                            <span className="px-1.5 py-0.5 bg-[#111111] text-white">
+                            <span className="px-1.5 py-0.5 bg-[#111111] text-[#ffe100]">
                               {p.score} PTS
                             </span>
                           )}
@@ -619,14 +640,14 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
                     </button>
                   )
                 ) : (
-                  <div className="flex-1 text-center font-mono text-xs font-bold uppercase text-[#111111]/70 py-2">
+                  <div className="flex-1 text-center font-mono text-xs font-bold uppercase cs-muted py-2">
                     WAITING FOR HOST...
                   </div>
                 )}
                 <button
                   type="button"
                   onClick={onLeave}
-                  className="comic-btn px-5 py-3 bg-[#fffdf2] text-[#111111] font-comic text-xl uppercase leading-none"
+                  className="comic-btn px-5 py-3 cs-surface-alt cs-text font-comic text-xl uppercase leading-none"
                 >
                   EXIT
                 </button>

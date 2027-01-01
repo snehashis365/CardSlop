@@ -33,48 +33,122 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Theme tokens: Daylight Issue (light) & Midnight Issue — Deep Plum (dark) */
+:root,
+[data-theme="dark"] {
+  --cs-bg: #19121f;
+  --cs-surface: #251a2e;
+  --cs-surface-alt: #32243f;
+  --cs-dot: rgba(255, 46, 46, 0.13);
+  --cs-ink: #000000;
+  --cs-outline: rgba(255, 225, 0, 0.16);
+  --cs-text: #faf6e3;
+  --cs-text-muted: rgba(250, 246, 227, 0.68);
+  --cs-yellow-bg: #2a1d11;
+  --cs-yellow-dot: rgba(255, 225, 0, 0.2);
+  --cs-yellow-text: #ffe100;
+  --cs-divider: rgba(255, 255, 255, 0.12);
+  --cs-toggle-off: #3b2a47;
+  --cs-slider-track: #120d17;
+  --cs-badge-bg: #ffe100;
+  --cs-badge-text: #111111;
+}
+
+[data-theme="light"] {
+  --cs-bg: #fffdf2;
+  --cs-surface: #ffffff;
+  --cs-surface-alt: #f5f2e0;
+  --cs-dot: rgba(17, 17, 17, 0.14);
+  --cs-ink: #111111;
+  --cs-outline: transparent;
+  --cs-text: #111111;
+  --cs-text-muted: rgba(17, 17, 17, 0.65);
+  --cs-yellow-bg: #ffe100;
+  --cs-yellow-dot: rgba(255, 46, 46, 0.22);
+  --cs-yellow-text: #111111;
+  --cs-divider: #111111;
+  --cs-toggle-off: #e5e2d5;
+  --cs-slider-track: #ffffff;
+  --cs-badge-bg: #111111;
+  --cs-badge-text: #ffe100;
+}
+
 /* Comic Book / Pop-Brutalist Slam surfaces */
 .comic-bg {
-  background-color: #fffdf2;
-  background-image: radial-gradient(rgba(17, 17, 17, 0.14) 1.5px, transparent 1.5px);
+  background-color: var(--cs-bg);
+  background-image: radial-gradient(var(--cs-dot) 1.5px, transparent 1.5px);
   background-size: 14px 14px;
+  color: var(--cs-text);
 }
 
 .halftone-yellow {
-  background-color: #ffe100;
-  background-image: radial-gradient(rgba(255, 46, 46, 0.22) 1.5px, transparent 1.5px);
+  background-color: var(--cs-yellow-bg);
+  background-image: radial-gradient(var(--cs-yellow-dot) 1.5px, transparent 1.5px);
   background-size: 10px 10px;
+  color: var(--cs-yellow-text);
 }
 
 .halftone-cyan {
   background-color: #00c2ff;
   background-image: radial-gradient(rgba(17, 17, 17, 0.12) 1.5px, transparent 1.5px);
   background-size: 10px 10px;
+  color: #111111;
+}
+
+.cs-surface {
+  background-color: var(--cs-surface);
+  color: var(--cs-text);
+}
+
+.cs-surface-alt {
+  background-color: var(--cs-surface-alt);
+  color: var(--cs-text);
+}
+
+.cs-text {
+  color: var(--cs-text);
+}
+
+.cs-muted {
+  color: var(--cs-text-muted);
+}
+
+.cs-divider {
+  border-color: var(--cs-divider);
+}
+
+.cs-badge {
+  background-color: var(--cs-badge-bg);
+  color: var(--cs-badge-text);
 }
 
 .comic-panel {
-  border: 3.5px solid #111111;
-  box-shadow: 6px 6px 0px #111111;
+  border: 3.5px solid var(--cs-ink);
+  box-shadow: 6px 6px 0px var(--cs-ink);
+  outline: 2px solid var(--cs-outline);
+  outline-offset: -3.5px;
 }
 
 .comic-panel-sm {
-  border: 3px solid #111111;
-  box-shadow: 4px 4px 0px #111111;
+  border: 3px solid var(--cs-ink);
+  box-shadow: 4px 4px 0px var(--cs-ink);
+  outline: 1.5px solid var(--cs-outline);
+  outline-offset: -2.5px;
 }
 
 .comic-btn {
-  border: 3px solid #111111;
-  box-shadow: 4px 4px 0px #111111;
+  border: 3px solid var(--cs-ink);
+  box-shadow: 4px 4px 0px var(--cs-ink);
   transition: transform 80ms ease, box-shadow 80ms ease;
   cursor: pointer;
 }
 .comic-btn:hover:not(:disabled) {
   transform: translate(-1px, -1px);
-  box-shadow: 5px 5px 0px #111111;
+  box-shadow: 5px 5px 0px var(--cs-ink);
 }
 .comic-btn:active:not(:disabled) {
   transform: translate(3px, 3px);
-  box-shadow: 1px 1px 0px #111111;
+  box-shadow: 1px 1px 0px var(--cs-ink);
 }
 .comic-btn:disabled {
   opacity: 0.45;
@@ -99,8 +173,8 @@ input[type="range"].comic-slider {
   -webkit-appearance: none;
   appearance: none;
   height: 12px;
-  background: #ffffff;
-  border: 3px solid #111111;
+  background: var(--cs-slider-track);
+  border: 3px solid var(--cs-ink);
   outline: none;
 }
 input[type="range"].comic-slider::-webkit-slider-thumb {
