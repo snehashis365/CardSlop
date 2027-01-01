@@ -261,7 +261,7 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
       {/* Fullscreen Three.js Canvas */}
       <div ref={mountRef} className="absolute inset-0" />
 
-      {/* Top HUD Bar (safe-area aware) */}
+      {/* Top HUD Bar (Comic Book / Pop-Brutalist Slam, safe-area aware) */}
       <header
         className="relative z-20 flex items-center justify-between px-3 sm:px-5 py-2 pointer-events-none"
         style={{
@@ -274,30 +274,37 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
           <button
             type="button"
             onClick={onLeave}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#141820]/85 hover:bg-[#1e2430] border border-white/12 text-xs font-medium text-slate-200 backdrop-blur-md transition"
+            className="comic-btn flex items-center gap-1.5 px-3 py-2 bg-[#fffdf2] text-[#111111] font-comic text-base uppercase leading-none"
           >
-            <Home size={14} />
+            <Home size={15} strokeWidth={2.5} />
             <span className="hidden sm:inline">Leave</span>
           </button>
-          <div className="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[#141820]/85 border border-white/12 backdrop-blur-md">
-            <span className="font-display font-black italic tracking-tight text-base text-[#f6c416] drop-shadow-[0_1px_0_#e53935]">
-              CardSlop
+
+          <div className="flex items-center gap-1.5">
+            <span className="inline-block -skew-x-12 comic-panel-sm bg-[#c81414] px-2.5 py-1">
+              <span className="block skew-x-12 font-comic text-lg sm:text-xl leading-none text-[#ffe100] drop-shadow-[2px_2px_0_#111111]">
+                CardSlop
+              </span>
             </span>
             <button
               type="button"
               onClick={copyRoomLink}
-              className="flex items-center gap-1 text-[11px] font-mono text-slate-300 hover:text-white"
+              className="comic-btn flex items-center gap-1 px-2.5 py-1.5 bg-[#ffe100] text-[#111111] text-[11px] font-mono font-bold uppercase leading-none"
               title="Copy invite link"
             >
-              <span>{view.roomId}</span>
-              {copiedCode ? <Check size={12} className="text-emerald-400" /> : <Copy size={12} />}
+              <span className="hidden sm:inline">#{view.roomId}</span>
+              <span className="sm:hidden">{view.roomId}</span>
+              {copiedCode ? <Check size={12} strokeWidth={3} className="text-emerald-800" /> : <Copy size={12} strokeWidth={2.5} />}
             </button>
           </div>
+
           <span
-            className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-[#141820]/85 border backdrop-blur-md"
-            style={{ borderColor: `${activeHex}aa`, color: activeHex }}
+            className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 comic-panel-sm bg-[#fffdf2] text-[11px] font-black uppercase tracking-wider text-[#111111] leading-none"
           >
-            <span className="w-2 h-2 rounded-full" style={{ background: activeHex }} />
+            <span
+              className="w-3 h-3 border-2 border-[#111111]"
+              style={{ background: activeHex }}
+            />
             {COLOR_LABELS[view.activeColor]}
           </span>
         </div>
@@ -307,34 +314,35 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
             type="button"
             onClick={() => setShowSoundboard((v) => !v)}
             className={[
-              'p-2.5 rounded-xl border backdrop-blur-md transition min-w-[40px] min-h-[40px] flex items-center justify-center',
-              showSoundboard
-                ? 'bg-amber-500/25 border-amber-400/50 text-amber-200'
-                : 'bg-[#141820]/85 hover:bg-[#1e2430] border-white/12 text-slate-200',
+              'comic-btn p-2.5 min-w-[42px] min-h-[42px] flex items-center justify-center',
+              showSoundboard ? 'bg-[#ffe100] text-[#111111]' : 'bg-[#fffdf2] text-[#111111]',
             ].join(' ')}
             title="Soundboard"
           >
-            <Volume2 size={16} />
+            <Volume2 size={17} strokeWidth={2.5} />
           </button>
 
           <button
             type="button"
             onClick={onToggleMute}
-            className="p-2.5 rounded-xl bg-[#141820]/85 hover:bg-[#1e2430] border border-white/12 text-slate-200 backdrop-blur-md transition min-w-[40px] min-h-[40px] flex items-center justify-center"
+            className={[
+              'comic-btn p-2.5 min-w-[42px] min-h-[42px] flex items-center justify-center',
+              muted ? 'bg-[#ff2e2e] text-white' : 'bg-[#fffdf2] text-[#111111]',
+            ].join(' ')}
             title={muted ? 'Unmute audio' : 'Mute audio'}
           >
-            {muted ? <VolumeX size={16} className="text-rose-400" /> : <Sparkles size={16} className="text-amber-300" />}
+            {muted ? <VolumeX size={17} strokeWidth={2.5} /> : <Sparkles size={17} strokeWidth={2.5} />}
           </button>
 
           <span
             className={[
-              'hidden md:inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-semibold border backdrop-blur-md',
+              'hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 comic-panel-sm text-[11px] font-mono font-bold uppercase text-[#111111] leading-none',
               connectionStatus === 'connected' || view.players.some((p) => p.isBot)
-                ? 'bg-emerald-500/15 border-emerald-400/30 text-emerald-300'
-                : 'bg-amber-500/15 border-amber-400/30 text-amber-200',
+                ? 'bg-[#00d26a]'
+                : 'bg-[#ffe100]',
             ].join(' ')}
           >
-            <span className="w-1.5 h-1.5 rounded-full bg-current" />
+            <span className="w-2 h-2 bg-[#111111]" />
             {connectionStatus === 'connected'
               ? 'Live'
               : view.players.every((p) => p.isBot || p.id === viewerId)
@@ -358,15 +366,15 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
       />
 
       {/* Pending draw stack + Toast floating just below top bar */}
-      <div className="relative z-20 flex flex-col items-center gap-1.5 pointer-events-none mt-1">
+      <div className="relative z-20 flex flex-col items-center gap-2 pointer-events-none mt-1">
         {view.pendingDraw > 0 && (
-          <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-600/95 text-white text-xs font-black shadow-lg animate-bounce">
-            <Layers size={13} />
-            <span>+{view.pendingDraw} PENALTY STACK</span>
+          <div className="comic-panel-sm -rotate-2 flex items-center gap-1.5 px-3.5 py-1.5 bg-[#ff2e2e] text-[#ffe100] font-comic text-base sm:text-lg tracking-wider animate-bounce">
+            <Layers size={15} strokeWidth={2.8} />
+            <span>+{view.pendingDraw} PENALTY STACK!</span>
           </div>
         )}
         {latestToast && (
-          <div className="px-3.5 py-1 rounded-full bg-[#141820]/90 border border-white/15 text-xs font-medium text-slate-100 shadow-lg backdrop-blur-md vp-modal-in">
+          <div className="comic-panel-sm px-4 py-1.5 bg-[#fffdf2] text-[#111111] text-xs font-extrabold uppercase tracking-wide vp-modal-in">
             {latestToast}
           </div>
         )}
@@ -388,10 +396,14 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
                 triggerHaptic('tap');
                 onAction({ type: 'DRAW_CARD', playerId: viewerId });
               }}
-              className="min-h-[46px] px-6 py-2.5 rounded-full bg-[#181c24]/92 hover:bg-[#242b38] border-2 border-amber-300/60 text-amber-200 text-sm font-extrabold backdrop-blur-md shadow-xl transition active:scale-95"
+              className="comic-btn min-h-[46px] px-6 py-2 bg-[#ffe100] text-[#111111] font-comic text-xl uppercase leading-none"
             >
-              {view.pendingDraw > 0 ? `Take +${view.pendingDraw}` : 'Draw Card'}
-              {remainingSec !== null && <span className="ml-2 tabular-nums opacity-85">{remainingSec}s</span>}
+              {view.pendingDraw > 0 ? `TAKE +${view.pendingDraw}!` : 'DRAW CARD'}
+              {remainingSec !== null && (
+                <span className="ml-2 font-mono text-xs font-bold bg-[#111111] text-[#ffe100] px-1.5 py-0.5 tabular-nums align-middle">
+                  {remainingSec}s
+                </span>
+              )}
             </button>
           )}
 
@@ -403,9 +415,9 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
                   triggerHaptic('heavy');
                   onAction({ type: 'CHALLENGE_WILD4', playerId: viewerId });
                 }}
-                className="min-h-[46px] flex items-center gap-2 px-5 py-2.5 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-sm font-black uppercase tracking-wide shadow-xl transition active:scale-95"
+                className="comic-btn min-h-[46px] flex items-center gap-2 px-5 py-2 bg-[#ff2e2e] text-white font-comic text-xl uppercase leading-none -rotate-1"
               >
-                <ShieldAlert size={16} /> Challenge {view.pendingChallenge.offenderName}!
+                <ShieldAlert size={18} strokeWidth={2.5} /> CHALLENGE {view.pendingChallenge.offenderName}!
               </button>
               <button
                 type="button"
@@ -413,9 +425,9 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
                   triggerHaptic('tap');
                   onAction({ type: 'ACCEPT_WILD4', playerId: viewerId });
                 }}
-                className="min-h-[46px] px-5 py-2.5 rounded-full bg-[#181c24]/92 hover:bg-white/15 text-white text-sm font-bold border border-white/25 backdrop-blur-md transition active:scale-95"
+                className="comic-btn min-h-[46px] px-5 py-2 bg-[#fffdf2] text-[#111111] font-comic text-lg uppercase leading-none"
               >
-                Accept +4
+                ACCEPT +4
               </button>
             </>
           )}
@@ -427,9 +439,9 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
                 triggerHaptic('tap');
                 onAction({ type: 'PASS_TURN', playerId: viewerId });
               }}
-              className="min-h-[46px] px-6 py-2.5 rounded-full bg-slate-700/95 hover:bg-slate-600 text-white text-sm font-extrabold border-2 border-white/25 backdrop-blur-md shadow-xl transition active:scale-95"
+              className="comic-btn min-h-[46px] px-6 py-2 bg-[#00c2ff] text-[#111111] font-comic text-xl uppercase leading-none"
             >
-              Keep card &amp; Pass
+              KEEP &amp; PASS
             </button>
           )}
 
@@ -440,7 +452,7 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
                 triggerHaptic('uno');
                 onAction({ type: 'SAY_UNO', playerId: viewerId });
               }}
-              className="min-h-[48px] px-7 py-2.5 rounded-full bg-[#f6c416] hover:bg-yellow-300 text-slate-950 text-base font-black italic uppercase tracking-wider shadow-[0_0_24px_rgba(246,196,22,0.75)] animate-pulse transition active:scale-95"
+              className="comic-btn min-h-[48px] px-7 py-2 bg-[#ffe100] text-[#c81414] font-comic text-2xl uppercase tracking-wider leading-none -rotate-3 animate-pulse"
             >
               UNO!
             </button>
@@ -453,142 +465,172 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
                 triggerHaptic('catch');
                 onAction({ type: 'CATCH_UNO', playerId: viewerId, targetId: catchTarget.id });
               }}
-              className="min-h-[48px] flex items-center gap-2 px-6 py-2.5 rounded-full bg-rose-500 hover:bg-rose-400 text-white text-sm font-black uppercase tracking-wide shadow-[0_0_22px_rgba(244,63,94,0.65)] animate-bounce transition active:scale-95"
+              className="comic-btn min-h-[48px] flex items-center gap-2 px-6 py-2 bg-[#ff2e2e] text-[#ffe100] font-comic text-xl uppercase leading-none rotate-2 animate-bounce"
             >
-              <AlertTriangle size={16} /> Catch {catchTarget.name}! (+2)
+              <AlertTriangle size={18} strokeWidth={2.8} /> CATCH {catchTarget.name}! (+2)
             </button>
           )}
 
           {!isMyTurn && !isAnimating && activePlayerId && view.phase === 'playing' && (
-            <div className="px-4 py-2 rounded-full bg-[#141820]/85 border border-white/12 text-xs sm:text-sm text-slate-300 backdrop-blur-md">
-              <span className="font-semibold text-white">
+            <div className="comic-panel-sm px-4 py-2 bg-[#fffdf2] text-[#111111] text-xs font-extrabold uppercase tracking-wide">
+              <span className="bg-[#ffe100] px-1.5 py-0.5 border-2 border-[#111111] mr-1.5">
                 {view.players.find((p) => p.id === activePlayerId)?.name ?? 'Player'}
               </span>
-              &apos;s turn
+              &apos;S TURN
             </div>
           )}
         </div>
       </div>
 
-      {/* Wild Color Picker (2×2 normally, horizontal 4-button row on short landscape screens!) */}
+      {/* Wild Color Picker: fanned 4-card comic burst (stays horizontal on short landscape) */}
       {needsColorPicker && (
-        <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/45 backdrop-blur-[2px] p-3">
-          <div className="rounded-3xl bg-[#181c24]/95 border border-white/15 p-4 sm:p-5 shadow-2xl vp-modal-in">
-            <div className="flex items-center justify-between mb-3 gap-6">
-              <h3 className="font-display font-bold text-base text-white">Choose active color</h3>
+        <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/55 p-3">
+          <div className="comic-panel halftone-yellow p-4 sm:p-6 vp-modal-in max-w-lg w-full">
+            <div className="flex items-center justify-between mb-4 gap-4">
+              <div className="inline-block -skew-x-6 comic-panel-sm bg-[#111111] px-3 py-1">
+                <h3 className="skew-x-6 font-comic text-xl sm:text-2xl text-[#ffe100] leading-none uppercase">
+                  PICK A COLOR!
+                </h3>
+              </div>
               {pickingWildCardId && (
                 <button
                   type="button"
                   onClick={() => setPickingWildCardId(null)}
-                  className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300"
+                  className="comic-btn p-1.5 bg-[#fffdf2] text-[#111111]"
+                  aria-label="Cancel color picker"
                 >
-                  <X size={18} />
+                  <X size={18} strokeWidth={3} />
                 </button>
               )}
             </div>
-            <div className="grid grid-cols-2 [@media(max-height:520px)]:grid-cols-4 gap-3 w-60 [@media(max-height:520px)]:w-[440px]">
-              {UNO_COLORS.map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  onClick={() => handlePickColor(c)}
-                  className="h-20 [@media(max-height:520px)]:h-16 rounded-2xl border-2 border-white/85 font-black text-white text-sm uppercase tracking-wider shadow-lg transition hover:scale-105 active:scale-95"
-                  style={{ background: UNO_COLOR_HEX[c] }}
-                >
-                  {COLOR_LABELS[c]}
-                </button>
-              ))}
+            <div className="flex flex-wrap [@media(max-height:520px)]:flex-nowrap items-center justify-center gap-3 [@media(max-height:520px)]:gap-2 py-2">
+              {UNO_COLORS.map((c, idx) => {
+                const fanAngle = [-8, -3, 3, 8][idx] ?? 0;
+                const offsetY = [6, 0, 0, 6][idx] ?? 0;
+                return (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => handlePickColor(c)}
+                    className="comic-btn relative w-24 h-32 [@media(max-height:520px)]:w-24 [@media(max-height:520px)]:h-24 flex items-center justify-center overflow-hidden transition-transform hover:-translate-y-2 hover:scale-105"
+                    style={{
+                      background: UNO_COLOR_HEX[c],
+                      transform: `rotate(${fanAngle}deg) translateY(${offsetY}px)`,
+                    }}
+                  >
+                    <span
+                      className="w-[82%] h-[72%] bg-[#fffdf2] border-[3px] border-[#111111] -rotate-12 flex items-center justify-center shadow-[2px_2px_0_#111111]"
+                      style={{ borderRadius: '9999px' }}
+                    >
+                      <span
+                        className="rotate-12 font-comic text-xl uppercase leading-none"
+                        style={{ color: c === 'yellow' ? '#111111' : UNO_COLOR_HEX[c] }}
+                      >
+                        {COLOR_LABELS[c]}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
       )}
 
-      {/* Round Over / Game Over Overlay */}
+      {/* Round Over / Game Over Comic Podium */}
       {!isAnimating &&
         (view.phase === 'round_over' || view.phase === 'game_over') &&
         view.lastRoundSummary && (
-        <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4">
-          <div className="w-full max-w-md rounded-3xl bg-[#181c24] border border-amber-300/30 p-6 shadow-2xl vp-modal-in">
-            <div className="flex flex-col items-center text-center mb-5">
-              <div className="w-14 h-14 rounded-2xl bg-amber-400/20 border border-amber-300/40 flex items-center justify-center mb-3">
-                <Trophy size={28} className="text-amber-300" />
+        <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/65 p-4">
+          <div className="w-full max-w-md comic-panel comic-bg overflow-hidden vp-modal-in">
+            <div className="halftone-yellow border-b-[3.5px] border-[#111111] p-5 flex flex-col items-center text-center">
+              <div className="comic-panel-sm w-14 h-14 bg-[#c81414] flex items-center justify-center mb-3 -rotate-3">
+                <Trophy size={28} strokeWidth={2.5} className="text-[#ffe100]" />
               </div>
-              <h2 className="font-display font-black text-2xl text-white">
+              <h2 className="font-comic text-3xl text-[#111111] uppercase leading-none">
                 {view.phase === 'game_over'
-                  ? `${view.lastRoundSummary.winnerName} Wins!`
-                  : `Round ${view.roundNumber} Complete`}
+                  ? `${view.lastRoundSummary.winnerName} WINS!`
+                  : `ROUND ${view.roundNumber} OVER!`}
               </h2>
               {view.rules.scoreTarget > 0 && (
-                <p className="text-xs text-amber-200 mt-1">
-                  +{view.lastRoundSummary.pointsAwarded} points awarded to{' '}
-                  {view.lastRoundSummary.winnerName}
+                <p className="mt-2 inline-block px-2.5 py-0.5 bg-[#111111] text-[#ffe100] font-mono text-[11px] font-bold uppercase">
+                  +{view.lastRoundSummary.pointsAwarded} PTS TO {view.lastRoundSummary.winnerName}
                 </p>
               )}
             </div>
 
-            <div className="space-y-1.5 mb-6 max-h-56 overflow-y-auto vp-scroll">
-              {[...view.players]
-                .sort((a, b) => b.score - a.score)
-                .map((p) => (
-                  <div
-                    key={p.id}
-                    className={[
-                      'flex items-center justify-between px-3 py-2 rounded-xl border text-xs',
-                      p.id === view.lastRoundSummary?.winnerId
-                        ? 'bg-amber-400/15 border-amber-300/40 text-amber-100'
-                        : 'bg-white/5 border-white/10 text-slate-200',
-                    ].join(' ')}
-                  >
-                    <span className="font-semibold flex items-center gap-2">
-                      <span
-                        className="w-2.5 h-2.5 rounded-full"
-                        style={{ background: p.accentColor }}
-                      />
-                      {p.name}
-                    </span>
-                    <div className="flex items-center gap-3 tabular-nums">
-                      <span className="text-slate-400">
-                        {view.lastRoundSummary?.remainingCounts[p.id] ?? 0} cards left
-                      </span>
-                      {view.rules.scoreTarget > 0 && (
-                        <span className="font-bold text-amber-300">{p.score} pts</span>
-                      )}
-                    </div>
-                  </div>
-                ))}
-            </div>
+            <div className="p-5 space-y-4">
+              <div className="space-y-2 max-h-56 overflow-y-auto vp-scroll pr-1">
+                {[...view.players]
+                  .sort((a, b) => b.score - a.score)
+                  .map((p, idx) => {
+                    const isWinner = p.id === view.lastRoundSummary?.winnerId;
+                    const rankLabel = idx === 0 ? '1ST' : idx === 1 ? '2ND' : idx === 2 ? '3RD' : `${idx + 1}TH`;
+                    return (
+                      <div
+                        key={p.id}
+                        className={[
+                          'comic-panel-sm flex items-center justify-between px-3 py-2 text-xs',
+                          isWinner ? 'bg-[#ffe100] text-[#111111]' : 'bg-white text-[#111111]',
+                        ].join(' ')}
+                      >
+                        <span className="font-extrabold uppercase flex items-center gap-2">
+                          <span className="font-comic text-base leading-none bg-[#111111] text-[#ffe100] px-1.5 py-0.5">
+                            {rankLabel}
+                          </span>
+                          <span
+                            className="w-3 h-3 border-2 border-[#111111]"
+                            style={{ background: p.accentColor }}
+                          />
+                          {p.name}
+                        </span>
+                        <div className="flex items-center gap-2.5 font-mono text-[11px] font-bold tabular-nums">
+                          <span className="text-[#111111]/70">
+                            {view.lastRoundSummary?.remainingCounts[p.id] ?? 0} LEFT
+                          </span>
+                          {view.rules.scoreTarget > 0 && (
+                            <span className="px-1.5 py-0.5 bg-[#111111] text-white">
+                              {p.score} PTS
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+              </div>
 
-            <div className="flex items-center gap-2.5">
-              {isHost ? (
-                view.phase === 'round_over' ? (
-                  <button
-                    type="button"
-                    onClick={() => onAction({ type: 'START_NEXT_ROUND', playerId: viewerId })}
-                    className="flex-1 py-2.5 rounded-xl bg-[#f6c416] hover:bg-yellow-300 text-slate-950 font-black text-sm transition"
-                  >
-                    Next Round
-                  </button>
+              <div className="flex items-center gap-3">
+                {isHost ? (
+                  view.phase === 'round_over' ? (
+                    <button
+                      type="button"
+                      onClick={() => onAction({ type: 'START_NEXT_ROUND', playerId: viewerId })}
+                      className="comic-btn flex-1 py-3 bg-[#00d26a] text-[#111111] font-comic text-xl uppercase leading-none"
+                    >
+                      NEXT ROUND!
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => onAction({ type: 'RETURN_TO_LOBBY', playerId: viewerId })}
+                      className="comic-btn flex-1 py-3 bg-[#00d26a] text-[#111111] font-comic text-xl uppercase leading-none"
+                    >
+                      BACK TO LOBBY!
+                    </button>
+                  )
                 ) : (
-                  <button
-                    type="button"
-                    onClick={() => onAction({ type: 'RETURN_TO_LOBBY', playerId: viewerId })}
-                    className="flex-1 py-2.5 rounded-xl bg-[#f6c416] hover:bg-yellow-300 text-slate-950 font-black text-sm transition"
-                  >
-                    Back to Lobby
-                  </button>
-                )
-              ) : (
-                <div className="flex-1 text-center text-xs text-slate-400 py-2">
-                  Waiting for host...
-                </div>
-              )}
-              <button
-                type="button"
-                onClick={onLeave}
-                className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 text-sm font-semibold text-white transition"
-              >
-                Exit
-              </button>
+                  <div className="flex-1 text-center font-mono text-xs font-bold uppercase text-[#111111]/70 py-2">
+                    WAITING FOR HOST...
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={onLeave}
+                  className="comic-btn px-5 py-3 bg-[#fffdf2] text-[#111111] font-comic text-xl uppercase leading-none"
+                >
+                  EXIT
+                </button>
+              </div>
             </div>
           </div>
         </div>

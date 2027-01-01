@@ -317,18 +317,22 @@ export const UnoShell: React.FC<UnoShellProps> = ({
 
   if (webglError) {
     return (
-      <div className="fixed inset-0 flex items-center justify-center bg-[#14171f] p-6 text-center">
-        <div className="max-w-sm rounded-2xl bg-[#1d222d] border border-white/15 p-6 space-y-3">
-          <h2 className="font-display font-bold text-lg text-white">WebGL Required</h2>
-          <p className="text-xs text-slate-300">
-            CardSlop requires 3D WebGL support to render the tabletop. Please enable hardware acceleration or try another browser.
+      <div className="fixed inset-0 flex items-center justify-center comic-bg p-6 text-center">
+        <div className="max-w-sm comic-panel bg-[#fffdf2] p-6 space-y-4">
+          <div className="inline-block -skew-x-6 comic-panel-sm bg-[#c81414] px-3 py-1">
+            <h2 className="skew-x-6 font-comic text-2xl text-[#ffe100] leading-none uppercase">
+              WEBGL REQUIRED!
+            </h2>
+          </div>
+          <p className="text-sm font-medium text-[#111111]">
+            CardSlop requires 3D WebGL support to render the tabletop. Enable hardware acceleration or try another browser.
           </p>
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="px-4 py-2 rounded-xl bg-amber-400 text-slate-950 font-bold text-sm"
+            className="comic-btn px-6 py-2.5 bg-[#ffe100] text-[#111111] font-comic text-xl uppercase leading-none"
           >
-            Reload
+            RELOAD!
           </button>
         </div>
       </div>

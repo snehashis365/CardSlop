@@ -1,18 +1,16 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Bot,
   Camera,
   Check,
-  Cloud,
   Copy,
   Crown,
-  Play,
+  Edit3,
   Plus,
   Trash2,
-  Users,
   X,
+  Zap,
 } from 'lucide-react';
-import { useRef } from 'react';
 import { BOT_NAME_POOL } from '../../game/bot';
 import { PLAYER_ACCENT_COLORS } from '../../game/boardData';
 import type { LocalProfile } from '../../game/types';
@@ -32,6 +30,26 @@ interface UnoLobbyModalProps {
   onSwitchToVibePoly: () => void;
 }
 
+const ToggleSwitch: React.FC<{
+  checked: boolean;
+  disabled: boolean;
+  onChange: (next: boolean) => void;
+}> = ({ checked, disabled, onChange }) => (
+  <button
+    type="button"
+    disabled={disabled}
+    onClick={() => onChange(!checked)}
+    className={[
+      'relative w-12 h-7 border-[2.5px] border-[#111111] transition-colors shrink-0 flex items-center px-0.5',
+      checked ? 'bg-[#00d26a] justify-end' : 'bg-[#e5e2d5] justify-start',
+      disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer',
+    ].join(' ')}
+    aria-pressed={checked}
+  >
+    <span className="w-5 h-5 bg-[#111111] block" />
+  </button>
+);
+
 export const UnoLobbyModal: React.FC<UnoLobbyModalProps> = ({
   profile,
   roomState,
@@ -42,11 +60,13 @@ export const UnoLobbyModal: React.FC<UnoLobbyModalProps> = ({
   onLeaveRoom,
   onAction,
   onUpdateProfile,
-  onSwitchToVibePoly,
 }) => {
   const [joinCode, setJoinCode] = useState('');
   const [copied, setCopied] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
+
+  const me = roomState?.players.find((p) => p.id === profile.id) ?? null;
+  const isHost = Boolean(me?.isHost);
 
   const handleAvatarUpload = async (file?: File | null) => {
     if (!file || !onUpdateProfile) return;
@@ -57,9 +77,6 @@ export const UnoLobbyModal: React.FC<UnoLobbyModalProps> = ({
       // ignore invalid image
     }
   };
-
-  const me = roomState?.players.find((p) => p.id === profile.id) ?? null;
-  const isHost = Boolean(me?.isHost);
 
   const handleCopy = () => {
     if (!roomState) return;
@@ -105,121 +122,151 @@ export const UnoLobbyModal: React.FC<UnoLobbyModalProps> = ({
         drawUntilPlayable: false,
         allowWild4Challenge: true,
         unoCallEnabled: true,
+        disallowPowerCardFinish: false,
+        powerCardFrequency: 1,
         scoreTarget: 500,
       },
     });
   };
 
+  const freq = roomState?.rules.powerCardFrequency ?? 1;
+
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto"
-      style={{
-        background:
-          'radial-gradient(ellipse at 50% 35%, #232a36 0%, #14171d 65%, #0e1015 100%)',
-      }}
-    >
-      <div className="w-full max-w-2xl rounded-3xl bg-[#181c24]/95 border border-white/12 shadow-2xl overflow-hidden vp-modal-in">
-        {/* Header */}
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-white/10 bg-black/20">
-          <div className="flex items-center gap-2">
-            <span className="font-display font-black italic tracking-tight text-lg text-[#f6c416] drop-shadow-[0_1px_0_#e53935]">
-              CardSlop
+    <div className="fixed inset-0 z-50 comic-bg text-[#111111] overflow-y-auto vp-scroll p-3 sm:p-5 flex items-start sm:items-center justify-center">
+      <div className="w-full max-w-[960px] flex flex-col gap-3.5 my-auto vp-modal-in">
+        {/* COMIC MASTHEAD */}
+        <header className="comic-panel bg-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="bg-[#c81414] text-[#ffe100] px-3.5 py-1 border-[3px] border-[#111111] shadow-[4px_4px_0_#111111] -skew-x-6 flex items-center gap-1.5">
+              <Zap size={20} fill="currentColor" strokeWidth={2.5} />
+              <span className="font-comic text-2xl sm:text-3xl leading-none">CardSlop</span>
+            </div>
+            <span className="hidden sm:inline-block bg-[#00c2ff] text-[#111111] font-mono font-bold text-[11px] px-2.5 py-1 border-[2.5px] border-[#111111] shadow-[3px_3px_0_#111111]">
+              Cloud · Hidden Hands
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5 text-[11px] font-medium text-sky-300">
-            <Cloud size={14} />
-            <span>Cloud · Hidden Hands</span>
-          </div>
-        </div>
-
-        {!roomState ? (
-          /* Entry screen: Create or Join Cloud UNO Room */
-          <div className="p-6 sm:p-8 flex flex-col items-center text-center">
-            <div className="mb-3 flex items-center justify-center -space-x-3">
-              {['#e53935', '#f6c416', '#2b9d4c', '#1c76d2'].map((hex, i) => (
-                <div
-                  key={hex}
-                  className="w-10 h-14 rounded-lg bg-white p-[2.5px] shadow-lg"
-                  style={{ transform: `rotate(${(i - 1.5) * 10}deg)` }}
-                >
-                  <div
-                    className="w-full h-full rounded-[5px] flex items-center justify-center"
-                    style={{ background: hex }}
-                  >
-                    <span className="w-6 h-8 -rotate-[20deg] rounded-[50%] bg-white block" />
-                  </div>
-                </div>
-              ))}
-            </div>
-            <h1 className="font-display font-black italic text-4xl text-[#f6c416] tracking-tight drop-shadow-[0_2px_0_#e53935]">
-              CardSlop
-            </h1>
-            <p className="text-sm text-slate-300 mt-1 max-w-sm">
-              Official-style 2–8 player card table with server-verified secret hands, stacking, +4 bluff challenges, and bots.
-            </p>
-
-            {joinError && (
-              <div className="mt-4 w-full max-w-sm px-3 py-2 rounded-xl bg-rose-500/15 border border-rose-400/35 text-xs text-rose-200">
-                {joinError}
-              </div>
-            )}
-
-            {/* Shared VibePoly profile preview */}
-            <div className="mt-5 w-full max-w-sm flex items-center gap-3 px-3.5 py-2.5 rounded-2xl bg-black/30 border border-white/10">
+          {roomState ? (
+            <div className="flex items-center gap-2 bg-[#ffe100] border-[3px] border-[#111111] px-2.5 py-1">
+              <span className="font-mono text-[10px] font-bold uppercase hidden sm:inline">ISSUE #</span>
+              <span className="font-mono text-xs sm:text-sm font-bold tabular-nums">
+                {roomState.roomId}
+              </span>
               <button
                 type="button"
-                onClick={() => avatarInputRef.current?.click()}
-                className="relative w-11 h-11 rounded-full overflow-hidden border-2 shrink-0 group"
-                style={{ borderColor: profile.accentColor, background: profile.accentColor }}
-                title="Change shared avatar"
+                onClick={handleCopy}
+                className="bg-[#111111] text-[#ffe100] font-mono text-[11px] font-bold px-2 py-1 flex items-center gap-1 cursor-pointer"
               >
-                {profile.avatarDataUrl ? (
-                  <img src={profile.avatarDataUrl} alt="" className="w-full h-full object-cover" />
-                ) : (
-                  <span className="text-xs font-black text-white">
-                    {profile.name.slice(0, 2).toUpperCase()}
-                  </span>
-                )}
-                <span className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 flex items-center justify-center transition">
-                  <Camera size={14} className="text-white" />
-                </span>
+                {copied ? <Check size={12} /> : <Copy size={12} />}
+                <span>{copied ? 'COPIED' : 'COPY'}</span>
               </button>
-              <input
-                ref={avatarInputRef}
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(e) => void handleAvatarUpload(e.target.files?.[0])}
-              />
-              <div className="flex-1 min-w-0 text-left">
-                <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                  Shared VibePoly Profile
-                </span>
-                <input
-                  type="text"
-                  maxLength={20}
-                  value={profile.name}
-                  onChange={(e) => onUpdateProfile?.({ name: e.target.value })}
-                  className="w-full bg-transparent text-sm font-bold text-white focus:outline-none truncate"
-                />
-              </div>
+              <button
+                type="button"
+                onClick={onLeaveRoom}
+                className="bg-[#c81414] text-white border-2 border-[#111111] p-1 cursor-pointer"
+                title="Leave room"
+              >
+                <X size={13} strokeWidth={3} />
+              </button>
             </div>
+          ) : (
+            <span className="font-mono text-[11px] font-bold uppercase bg-[#ffe100] border-[2.5px] border-[#111111] px-2.5 py-1">
+              2–8 PLAYERS
+            </span>
+          )}
+        </header>
 
-            <div className="mt-6 w-full max-w-sm space-y-3">
+        {!roomState ? (
+          /* LANDING: Comic Hero Entry */
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+            {/* Hero Ticket */}
+            <section className="md:col-span-5 comic-panel halftone-yellow p-5 flex flex-col justify-between gap-4">
+              <div className="flex items-center justify-between">
+                <span className="bg-[#111111] text-white font-comic text-base px-2.5 py-0.5">
+                  HERO TICKET
+                </span>
+                <span className="bg-[#c81414] text-white font-comic text-base px-2.5 py-0.5 border-2 border-[#111111] rotate-3">
+                  READY!
+                </span>
+              </div>
+
+              <div className="flex items-center gap-3 bg-white border-[3px] border-[#111111] p-3 shadow-[4px_4px_0_#111111]">
+                <button
+                  type="button"
+                  onClick={() => avatarInputRef.current?.click()}
+                  className="relative w-14 h-14 border-[3px] border-[#111111] flex items-center justify-center font-comic text-2xl text-white shrink-0 overflow-hidden group cursor-pointer"
+                  style={{ background: profile.accentColor }}
+                  title="Change shared VibePoly avatar"
+                >
+                  {profile.avatarDataUrl ? (
+                    <img src={profile.avatarDataUrl} alt="" className="w-full h-full object-cover" />
+                  ) : (
+                    profile.name.slice(0, 2).toUpperCase()
+                  )}
+                  <span className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 flex items-center justify-center transition">
+                    <Camera size={16} className="text-white" />
+                  </span>
+                </button>
+                <input
+                  ref={avatarInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => void handleAvatarUpload(e.target.files?.[0])}
+                />
+                <div className="flex-1 min-w-0">
+                  <span className="block font-mono text-[10px] font-bold uppercase text-[#111111]/70">
+                    Shared VibePoly Alias
+                  </span>
+                  <input
+                    type="text"
+                    maxLength={20}
+                    value={profile.name}
+                    onChange={(e) => onUpdateProfile?.({ name: e.target.value })}
+                    className="w-full bg-transparent border-0 border-b-[3px] border-[#111111] focus:border-[#c81414] focus:outline-none p-0 font-comic text-2xl text-[#111111]"
+                  />
+                </div>
+                <Edit3 size={16} className="shrink-0" />
+              </div>
+
+              <p className="text-xs font-bold leading-snug">
+                Server-verified hidden hands, stacking chaos, meme soundboard &amp; live 3D tabletop!
+              </p>
+            </section>
+
+            {/* Create / Join Panel */}
+            <section className="md:col-span-7 comic-panel bg-white p-5 sm:p-6 flex flex-col justify-between gap-4">
+              <div className="flex items-center justify-center gap-2 py-2">
+                {['#e81123', '#ffe100', '#00a651', '#0072ce'].map((hex, i) => (
+                  <div
+                    key={hex}
+                    className="w-11 h-16 border-[3px] border-[#111111] shadow-[3px_3px_0_#111111] flex items-center justify-center"
+                    style={{ background: hex, transform: `rotate(${(i - 1.5) * 9}deg)` }}
+                  >
+                    <span className="w-6 h-9 -rotate-[18deg] rounded-[50%] bg-white border-2 border-[#111111] block" />
+                  </div>
+                ))}
+              </div>
+
+              {joinError && (
+                <div className="bg-[#ff2e2e] text-white font-bold text-xs px-3 py-2 border-[3px] border-[#111111] shadow-[3px_3px_0_#111111]">
+                  {joinError}
+                </div>
+              )}
+
               <button
                 type="button"
                 disabled={connectionStatus === 'connecting'}
                 onClick={onCreateRoom}
-                className="w-full py-3 rounded-xl bg-[#f6c416] hover:bg-yellow-300 disabled:opacity-60 text-slate-950 font-black text-sm tracking-wide shadow-lg transition active:scale-[0.98]"
+                className="comic-btn w-full py-3.5 bg-[#ffe100] text-[#111111] font-comic text-3xl tracking-wider uppercase"
               >
-                {connectionStatus === 'connecting' ? 'Creating room...' : 'Create UNO Room'}
+                {connectionStatus === 'connecting' ? 'SHUFFLING...' : 'CREATE ROOM!'}
               </button>
 
-              <div className="flex items-center gap-2 text-[11px] text-slate-500 py-1">
-                <div className="flex-1 h-px bg-white/10" />
-                <span>OR JOIN BY CODE</span>
-                <div className="flex-1 h-px bg-white/10" />
+              <div className="flex items-center gap-2 font-mono text-[10px] font-bold uppercase text-[#111111]/60">
+                <div className="flex-1 h-[3px] bg-[#111111]" />
+                <span>OR JOIN ISSUE #</span>
+                <div className="flex-1 h-[3px] bg-[#111111]" />
               </div>
 
               <div className="flex gap-2">
@@ -230,81 +277,79 @@ export const UnoLobbyModal: React.FC<UnoLobbyModalProps> = ({
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && joinCode) onJoinRoom(joinCode);
                   }}
-                  placeholder="e.g. delta-4821"
-                  className="flex-1 px-3 py-2.5 rounded-xl bg-black/35 border border-white/15 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-300/60"
+                  placeholder="delta-4821"
+                  className="flex-1 px-3 py-2.5 bg-[#fffdf2] border-[3px] border-[#111111] font-mono text-sm font-bold text-[#111111] placeholder:text-[#111111]/40 focus:outline-none focus:bg-[#ffe100]/30"
                 />
                 <button
                   type="button"
                   disabled={!joinCode || connectionStatus === 'connecting'}
                   onClick={() => onJoinRoom(joinCode)}
-                  className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 disabled:opacity-50 border border-white/15 text-sm font-semibold text-white transition"
+                  className="comic-btn px-5 py-2.5 bg-[#00c2ff] text-[#111111] font-comic text-xl tracking-wider uppercase"
                 >
-                  Join
+                  JOIN!
                 </button>
               </div>
-            </div>
+            </section>
           </div>
         ) : (
-          /* Active Room Lobby */
-          <div className="p-5 sm:p-6 space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="font-display font-bold text-lg text-white flex items-center gap-2">
-                  <Users size={18} className="text-amber-300" />
-                  Room{' '}
-                  <span className="font-mono text-amber-300">{roomState.roomId}</span>
-                </h2>
-                <p className="text-xs text-slate-400">
-                  {roomState.players.length} / {roomState.rules.maxPlayers} seats filled
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleCopy}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/8 hover:bg-white/15 border border-white/12 text-xs font-semibold text-white transition"
-                >
-                  {copied ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} />}
-                  {copied ? 'Copied!' : 'Invite Link'}
-                </button>
-                <button
-                  type="button"
-                  onClick={onLeaveRoom}
-                  className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300"
-                  title="Leave room"
-                >
-                  <X size={15} />
-                </button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* Seats list */}
-              <div className="space-y-2">
+          /* ACTIVE ROOM LOBBY */
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
+            {/* LEFT: Hero Ticket + Seat Roster */}
+            <section className="md:col-span-5 flex flex-col gap-3.5">
+              <div className="comic-panel halftone-yellow p-3.5 flex flex-col gap-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                    Players (2–8)
+                  <span className="bg-[#111111] text-white font-comic text-sm px-2 py-0.5">
+                    HERO TICKET
                   </span>
+                  {isHost && (
+                    <span className="bg-[#c81414] text-white font-comic text-sm px-2.5 py-0.5 border-2 border-[#111111] rotate-3">
+                      HOST!
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-2.5 bg-white border-[3px] border-[#111111] p-2 shadow-[3px_3px_0_#111111]">
+                  <div
+                    className="w-10 h-10 border-[2.5px] border-[#111111] flex items-center justify-center font-comic text-lg text-white shrink-0 overflow-hidden"
+                    style={{ background: profile.accentColor }}
+                  >
+                    {profile.avatarDataUrl ? (
+                      <img src={profile.avatarDataUrl} alt="" className="w-full h-full object-cover" />
+                    ) : (
+                      profile.name.slice(0, 2).toUpperCase()
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="font-mono text-[9px] font-bold uppercase text-[#111111]/60">
+                      {roomState.players.length} / {roomState.rules.maxPlayers} SEATS
+                    </div>
+                    <div className="font-comic text-xl leading-tight truncate">{profile.name}</div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="comic-panel bg-white p-3.5 flex-1 flex flex-col gap-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-comic text-xl tracking-wide">SEAT ROSTER</span>
                   {isHost && roomState.players.length < roomState.rules.maxPlayers && (
                     <button
                       type="button"
                       onClick={handleAddBot}
-                      className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/35 text-[11px] font-semibold text-sky-200 transition"
+                      className="comic-btn px-2.5 py-1 bg-[#00c2ff] text-[#111111] font-mono text-[11px] font-bold flex items-center gap-1"
                     >
-                      <Plus size={12} /> Add Bot
+                      <Plus size={13} strokeWidth={3} /> ADD BOT
                     </button>
                   )}
                 </div>
 
-                <div className="space-y-1.5 max-h-64 overflow-y-auto vp-scroll pr-1">
+                <div className="grid grid-cols-1 gap-1.5 max-h-56 overflow-y-auto vp-scroll pr-1">
                   {roomState.players.map((p) => (
                     <div
                       key={p.id}
-                      className="flex items-center justify-between px-3 py-2 rounded-xl bg-white/5 border border-white/10"
+                      className="flex items-center justify-between px-2.5 py-1.5 bg-[#fffdf2] border-[2.5px] border-[#111111] shadow-[2px_2px_0_#111111]"
                     >
-                      <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="flex items-center gap-2 min-w-0">
                         <div
-                          className="w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold text-white shrink-0 overflow-hidden border border-white/25"
+                          className="w-7 h-7 border-2 border-[#111111] flex items-center justify-center text-[10px] font-black text-white shrink-0 overflow-hidden"
                           style={{ background: p.accentColor }}
                         >
                           {p.isBot ? (
@@ -315,173 +360,180 @@ export const UnoLobbyModal: React.FC<UnoLobbyModalProps> = ({
                             p.name.slice(0, 2).toUpperCase()
                           )}
                         </div>
-                        <span className="text-xs font-semibold text-white truncate">
-                          {p.name}
-                          {p.id === profile.id && (
-                            <span className="ml-1 text-[10px] text-amber-300">(you)</span>
-                          )}
-                        </span>
-                        {p.isHost && <Crown size={12} className="text-amber-300 shrink-0" />}
+                        <span className="text-xs font-extrabold truncate">{p.name}</span>
+                        {p.isBot && (
+                          <span className="text-[9px] font-mono font-bold px-1 bg-[#111111] text-[#ffe100]">
+                            BOT
+                          </span>
+                        )}
+                        {p.isHost && <Crown size={13} className="text-[#c81414] shrink-0" />}
                       </div>
 
                       {isHost && p.isBot && (
                         <button
                           type="button"
                           onClick={() => onAction({ type: 'LEAVE_LOBBY', playerId: p.id })}
-                          className="p-1 text-slate-400 hover:text-rose-400 transition"
+                          className="p-1 text-[#c81414] hover:bg-[#ff2e2e]/15 cursor-pointer"
                           title="Remove bot"
                         >
-                          <Trash2 size={13} />
+                          <Trash2 size={13} strokeWidth={2.5} />
                         </button>
                       )}
                     </div>
                   ))}
                 </div>
               </div>
+            </section>
 
-              {/* Rules panel */}
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                    Rules
-                  </span>
-                  {isHost && (
-                    <button
-                      type="button"
-                      onClick={applyOfficialPreset}
-                      className="text-[11px] font-semibold text-amber-300 hover:text-amber-200 underline underline-offset-2"
-                    >
-                      Switch to strict Official
-                    </button>
-                  )}
+            {/* RIGHT: House Rules + Big Deal CTA */}
+            <section className="md:col-span-7 comic-panel bg-white p-4 flex flex-col justify-between gap-3">
+              <div className="flex items-center justify-between gap-2 border-b-[3px] border-[#111111] pb-2">
+                <span className="font-comic text-2xl tracking-wide">HOUSE RULES</span>
+                {isHost && (
+                  <button
+                    type="button"
+                    onClick={applyOfficialPreset}
+                    className="comic-btn px-2.5 py-1 bg-[#ffe100] font-mono text-[10px] font-bold uppercase"
+                  >
+                    Strict Official
+                  </button>
+                )}
+              </div>
+
+              <div className="space-y-2 text-xs">
+                <div className="flex items-center justify-between gap-2 p-2 bg-[#fffdf2] border-2 border-[#111111]">
+                  <span className="font-bold">Allow stacking (+2 / +4)</span>
+                  <ToggleSwitch
+                    checked={roomState.rules.allowStacking}
+                    disabled={!isHost}
+                    onChange={(v) => updateRule('allowStacking', v)}
+                  />
                 </div>
-
-                <div className="space-y-2 rounded-2xl bg-black/25 border border-white/10 p-3 text-xs">
-                  <label className="flex items-center justify-between gap-2 cursor-pointer">
-                    <span className="text-slate-200">Allow stacking (+2 / +4)</span>
-                    <input
-                      type="checkbox"
-                      disabled={!isHost}
-                      checked={roomState.rules.allowStacking}
-                      onChange={(e) => updateRule('allowStacking', e.target.checked)}
-                      className="accent-amber-400"
-                    />
-                  </label>
-                  <label className="flex items-center justify-between gap-2 cursor-pointer">
-                    <span className="text-slate-200">Draw until playable</span>
-                    <input
-                      type="checkbox"
-                      disabled={!isHost}
-                      checked={roomState.rules.drawUntilPlayable}
-                      onChange={(e) => updateRule('drawUntilPlayable', e.target.checked)}
-                      className="accent-amber-400"
-                    />
-                  </label>
-                  <label className="flex items-center justify-between gap-2 cursor-pointer">
-                    <span className="text-slate-200">
-                      Wild +4 Challenge rule
-                      <span className="block text-[10px] text-slate-400">
-                        Off by default (house rule: auto-deals +4 if no counter)
-                      </span>
+                <div className="flex items-center justify-between gap-2 p-2 bg-[#fffdf2] border-2 border-[#111111]">
+                  <span className="font-bold">Draw until playable</span>
+                  <ToggleSwitch
+                    checked={roomState.rules.drawUntilPlayable}
+                    disabled={!isHost}
+                    onChange={(v) => updateRule('drawUntilPlayable', v)}
+                  />
+                </div>
+                <div className="flex items-center justify-between gap-2 p-2 bg-[#fffdf2] border-2 border-[#111111]">
+                  <div>
+                    <span className="font-bold block">Wild +4 Challenge rule</span>
+                    <span className="text-[10px] font-mono text-[#111111]/65">
+                      Off = auto-deals +4 if no counter
                     </span>
-                    <input
-                      type="checkbox"
-                      disabled={!isHost}
-                      checked={roomState.rules.allowWild4Challenge}
-                      onChange={(e) => updateRule('allowWild4Challenge', e.target.checked)}
-                      className="accent-amber-400"
-                    />
-                  </label>
-                  <label className="flex items-center justify-between gap-2 cursor-pointer">
-                    <span className="text-slate-200">UNO Call &amp; +2 Catch</span>
-                    <input
-                      type="checkbox"
-                      disabled={!isHost}
-                      checked={roomState.rules.unoCallEnabled}
-                      onChange={(e) => updateRule('unoCallEnabled', e.target.checked)}
-                      className="accent-amber-400"
-                    />
-                  </label>
-                  <label className="flex items-center justify-between gap-2 cursor-pointer">
-                    <span className="text-slate-200">No power card finish (+2 penalty)</span>
-                    <input
-                      type="checkbox"
-                      disabled={!isHost}
-                      checked={roomState.rules.disallowPowerCardFinish}
-                      onChange={(e) => updateRule('disallowPowerCardFinish', e.target.checked)}
-                      className="accent-amber-400"
-                    />
-                  </label>
-                  <div className="pt-1 border-t border-white/10 space-y-1">
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span className="text-slate-200">Power card frequency</span>
-                      <span className="font-mono font-bold text-amber-300 tabular-nums">
-                        {(roomState.rules.powerCardFrequency ?? 1).toFixed(2).replace(/\.00$/, '')}×
-                      </span>
-                    </div>
-                    <input
-                      type="range"
-                      min={0.5}
-                      max={2}
-                      step={0.25}
-                      disabled={!isHost}
-                      value={roomState.rules.powerCardFrequency ?? 1}
-                      onChange={(e) => updateRule('powerCardFrequency', Number(e.target.value))}
-                      className="vp-slider w-full disabled:opacity-50"
-                    />
-                    <div className="flex justify-between text-[9px] text-slate-500">
-                      <span>0.5× (Chill)</span>
-                      <span>1× (Official)</span>
-                      <span>2× (Chaos)</span>
+                  </div>
+                  <ToggleSwitch
+                    checked={roomState.rules.allowWild4Challenge}
+                    disabled={!isHost}
+                    onChange={(v) => updateRule('allowWild4Challenge', v)}
+                  />
+                </div>
+                <div className="flex items-center justify-between gap-2 p-2 bg-[#fffdf2] border-2 border-[#111111]">
+                  <span className="font-bold">UNO Call &amp; +2 Catch</span>
+                  <ToggleSwitch
+                    checked={roomState.rules.unoCallEnabled}
+                    disabled={!isHost}
+                    onChange={(v) => updateRule('unoCallEnabled', v)}
+                  />
+                </div>
+                <div className="flex items-center justify-between gap-2 p-2 bg-[#fffdf2] border-2 border-[#111111]">
+                  <span className="font-bold">No power card finish (+2 penalty)</span>
+                  <ToggleSwitch
+                    checked={roomState.rules.disallowPowerCardFinish}
+                    disabled={!isHost}
+                    onChange={(v) => updateRule('disallowPowerCardFinish', v)}
+                  />
+                </div>
+
+                {/* Power Card Frequency Comic Slider */}
+                <div className="p-2.5 halftone-yellow border-[2.5px] border-[#111111] space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-xs uppercase">Power Card Frequency</span>
+                    <span className="font-mono font-bold text-xs bg-[#111111] text-[#ffe100] px-2 py-0.5 tabular-nums">
+                      {freq.toFixed(2).replace(/\.00$/, '')}×
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0.5}
+                    max={2}
+                    step={0.25}
+                    disabled={!isHost}
+                    value={freq}
+                    onChange={(e) => updateRule('powerCardFrequency', Number(e.target.value))}
+                    className="comic-slider w-full disabled:opacity-50"
+                  />
+                  <div className="flex justify-between font-mono text-[9px] font-bold uppercase">
+                    <span>0.5× Chill</span>
+                    <span>1× Official</span>
+                    <span>2× Chaos</span>
+                  </div>
+                </div>
+
+                {/* Win mode & Timer segmented pills */}
+                <div className="grid grid-cols-2 gap-2 pt-0.5">
+                  <div className="space-y-1">
+                    <span className="font-mono text-[10px] font-bold uppercase">Win Mode</span>
+                    <div className="grid grid-cols-2 gap-1">
+                      {([0, 500] as const).map((val) => (
+                        <button
+                          key={val}
+                          type="button"
+                          disabled={!isHost}
+                          onClick={() => updateRule('scoreTarget', val)}
+                          className={[
+                            'py-1.5 border-[2.5px] border-[#111111] font-mono text-[11px] font-bold cursor-pointer',
+                            roomState.rules.scoreTarget === val
+                              ? 'bg-[#111111] text-[#ffe100]'
+                              : 'bg-white text-[#111111]',
+                          ].join(' ')}
+                        >
+                          {val === 0 ? 'Quick' : '500 pts'}
+                        </button>
+                      ))}
                     </div>
                   </div>
-                  <div className="flex items-center justify-between gap-2 pt-1 border-t border-white/10">
-                    <span className="text-slate-200">Win mode</span>
-                    <select
-                      disabled={!isHost}
-                      value={roomState.rules.scoreTarget}
-                      onChange={(e) => updateRule('scoreTarget', Number(e.target.value) as 0 | 500)}
-                      className="bg-[#181c24] border border-white/15 rounded-lg px-2 py-1 text-[11px] text-white"
-                    >
-                      <option value={0}>Single round (Quick)</option>
-                      <option value={500}>First to 500 (Official)</option>
-                    </select>
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-slate-200">Turn timer</span>
-                    <select
-                      disabled={!isHost}
-                      value={roomState.rules.turnTimerSec}
-                      onChange={(e) =>
-                        updateRule('turnTimerSec', Number(e.target.value) as 0 | 15 | 30 | 60)
-                      }
-                      className="bg-[#181c24] border border-white/15 rounded-lg px-2 py-1 text-[11px] text-white"
-                    >
-                      <option value={0}>No limit</option>
-                      <option value={15}>15s</option>
-                      <option value={30}>30s</option>
-                      <option value={60}>60s</option>
-                    </select>
+                  <div className="space-y-1">
+                    <span className="font-mono text-[10px] font-bold uppercase">Turn Timer</span>
+                    <div className="grid grid-cols-4 gap-1">
+                      {([0, 15, 30, 60] as const).map((val) => (
+                        <button
+                          key={val}
+                          type="button"
+                          disabled={!isHost}
+                          onClick={() => updateRule('turnTimerSec', val)}
+                          className={[
+                            'py-1.5 border-[2.5px] border-[#111111] font-mono text-[10px] font-bold cursor-pointer',
+                            roomState.rules.turnTimerSec === val
+                              ? 'bg-[#111111] text-[#ffe100]'
+                              : 'bg-white text-[#111111]',
+                          ].join(' ')}
+                        >
+                          {val === 0 ? 'Off' : `${val}s`}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
 
-            {isHost ? (
-              <button
-                type="button"
-                disabled={roomState.players.length < 2}
-                onClick={() => onAction({ type: 'START_GAME', playerId: profile.id })}
-                className="w-full py-3 rounded-xl bg-[#f6c416] hover:bg-yellow-300 disabled:opacity-50 text-slate-950 font-black text-sm flex items-center justify-center gap-2 shadow-lg transition active:scale-[0.98]"
-              >
-                <Play size={16} fill="currentColor" />
-                {roomState.players.length < 2 ? 'Add at least 1 more player or bot' : 'Start UNO Game'}
-              </button>
-            ) : (
-              <div className="text-center text-xs text-slate-400 py-2">
-                Waiting for the host to start the game...
-              </div>
-            )}
+              {isHost ? (
+                <button
+                  type="button"
+                  disabled={roomState.players.length < 2}
+                  onClick={() => onAction({ type: 'START_GAME', playerId: profile.id })}
+                  className="comic-btn w-full py-3 bg-[#ff2e2e] text-[#ffe100] font-comic text-3xl tracking-wider uppercase"
+                >
+                  {roomState.players.length < 2 ? 'ADD 1+ PLAYER OR BOT!' : 'DEAL CARDS!'}
+                </button>
+              ) : (
+                <div className="text-center font-mono text-xs font-bold uppercase py-2 bg-[#ffe100] border-[2.5px] border-[#111111]">
+                  Waiting for host to deal...
+                </div>
+              )}
+            </section>
           </div>
         )}
       </div>

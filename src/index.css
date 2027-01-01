@@ -1,9 +1,10 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Plus Jakarta Sans", system-ui, sans-serif;
-  --font-sans: "DM Sans", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --font-comic: "Bangers", system-ui, cursive;
+  --font-display: "Archivo", system-ui, sans-serif;
+  --font-sans: "Archivo", system-ui, sans-serif;
+  --font-mono: "Space Mono", ui-monospace, monospace;
 }
 
 @layer base {
@@ -18,86 +19,122 @@
     overflow: hidden;
     overscroll-behavior: none;
     background-color: #16191f;
-    color: #f2f4f7;
+    color: #111111;
     font-family: var(--font-sans);
   }
+}
+
+.font-comic {
+  font-family: var(--font-comic);
+  letter-spacing: 0.04em;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-/* Custom slim scrollbar for drawers */
+/* Comic Book / Pop-Brutalist Slam surfaces */
+.comic-bg {
+  background-color: #fffdf2;
+  background-image: radial-gradient(rgba(17, 17, 17, 0.14) 1.5px, transparent 1.5px);
+  background-size: 14px 14px;
+}
+
+.halftone-yellow {
+  background-color: #ffe100;
+  background-image: radial-gradient(rgba(255, 46, 46, 0.22) 1.5px, transparent 1.5px);
+  background-size: 10px 10px;
+}
+
+.halftone-cyan {
+  background-color: #00c2ff;
+  background-image: radial-gradient(rgba(17, 17, 17, 0.12) 1.5px, transparent 1.5px);
+  background-size: 10px 10px;
+}
+
+.comic-panel {
+  border: 3.5px solid #111111;
+  box-shadow: 6px 6px 0px #111111;
+}
+
+.comic-panel-sm {
+  border: 3px solid #111111;
+  box-shadow: 4px 4px 0px #111111;
+}
+
+.comic-btn {
+  border: 3px solid #111111;
+  box-shadow: 4px 4px 0px #111111;
+  transition: transform 80ms ease, box-shadow 80ms ease;
+  cursor: pointer;
+}
+.comic-btn:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: 5px 5px 0px #111111;
+}
+.comic-btn:active:not(:disabled) {
+  transform: translate(3px, 3px);
+  box-shadow: 1px 1px 0px #111111;
+}
+.comic-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Custom slim scrollbar */
 .vp-scroll::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
+  width: 6px;
+  height: 6px;
 }
 .vp-scroll::-webkit-scrollbar-track {
   background: transparent;
 }
 .vp-scroll::-webkit-scrollbar-thumb {
-  background: rgba(157, 165, 180, 0.28);
+  background: rgba(17, 17, 17, 0.45);
   border-radius: 3px;
 }
-.vp-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(212, 161, 74, 0.55);
-}
 
-/* Clean custom range slider matching brass/slate tabletop theme */
-input[type="range"].vp-slider {
+/* Chunky comic range slider */
+input[type="range"].comic-slider {
   -webkit-appearance: none;
   appearance: none;
-  height: 4px;
-  border-radius: 999px;
-  background: #2d333d;
+  height: 12px;
+  background: #ffffff;
+  border: 3px solid #111111;
   outline: none;
 }
-input[type="range"].vp-slider::-webkit-slider-thumb {
+input[type="range"].comic-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: #d4a14a;
+  width: 24px;
+  height: 24px;
+  background: #ff2e2e;
+  border: 3px solid #111111;
+  box-shadow: 2px 2px 0 #111111;
   cursor: pointer;
-  border: 2px solid #16191f;
 }
-input[type="range"].vp-slider::-moz-range-thumb {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: #d4a14a;
+input[type="range"].comic-slider::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border-radius: 0;
+  background: #ff2e2e;
+  border: 3px solid #111111;
+  box-shadow: 2px 2px 0 #111111;
   cursor: pointer;
-  border: 2px solid #16191f;
 }
 
-/* Snappy entrance animations for prompts, modals & floating bars */
+/* Snappy entrance animations */
 @keyframes vpModalIn {
   from {
     opacity: 0;
-    transform: translateY(10px) scale(0.96);
+    transform: translateY(10px) scale(0.95) rotate(-1deg);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-@keyframes vpBarIn {
-  from {
-    opacity: 0;
-    transform: translate(-50%, 10px) scale(0.98);
-  }
-  to {
-    opacity: 1;
-    transform: translate(-50%, 0) scale(1);
+    transform: translateY(0) scale(1) rotate(0deg);
   }
 }
 
 .vp-modal-in {
-  animation: vpModalIn 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.vp-bar-in {
-  animation: vpBarIn 190ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: vpModalIn 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }

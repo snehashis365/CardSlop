@@ -35,7 +35,6 @@ export const UnoSoundboardPane: React.FC<UnoSoundboardPaneProps> = ({
   const [now, setNow] = useState(() => Date.now());
   const [tab, setTab] = useState<'clips' | 'events'>('clips');
 
-  // Self-contained cooldown timer (fixes the bug where cooldown froze when turn timer was off!)
   useEffect(() => {
     if (!open || cooldownUntil <= Date.now()) return;
     setNow(Date.now());
@@ -58,72 +57,65 @@ export const UnoSoundboardPane: React.FC<UnoSoundboardPaneProps> = ({
   };
 
   return (
-    <div className="fixed right-3 top-14 [@media(max-height:520px)]:top-2 [@media(max-height:520px)]:bottom-2 z-40 w-[330px] max-w-[92vw] flex flex-col vp-modal-in">
-      <div className="rounded-2xl bg-[#181c24]/95 border border-white/15 shadow-2xl overflow-hidden backdrop-blur-md flex flex-col max-h-full">
+    <div className="fixed right-3 top-14 [@media(max-height:520px)]:top-2 [@media(max-height:520px)]:bottom-2 z-40 w-[336px] max-w-[92vw] flex flex-col vp-modal-in text-[#111111]">
+      <div className="comic-panel bg-[#fffdf2] overflow-hidden flex flex-col max-h-full">
         {/* Header */}
-        <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-white/10">
-          <div className="flex items-center gap-2">
-            <Volume2 size={15} className="text-amber-300" />
-            <span className="text-xs font-bold text-white">Soundboard</span>
+        <div className="flex items-center justify-between px-3 py-2 halftone-yellow border-b-[3px] border-[#111111]">
+          <div className="flex items-center gap-1.5">
+            <Volume2 size={16} strokeWidth={2.5} />
+            <span className="font-comic text-xl leading-none">SOUNDBOARD</span>
           </div>
           <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={onToggleEventMemes}
               className={[
-                'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border transition',
-                eventMemeEnabled
-                  ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-300'
-                  : 'bg-white/5 border-white/15 text-slate-400',
+                'inline-flex items-center gap-1 px-2 py-0.5 border-2 border-[#111111] font-mono text-[10px] font-bold uppercase cursor-pointer',
+                eventMemeEnabled ? 'bg-[#00d26a] text-[#111111]' : 'bg-white text-[#111111]',
               ].join(' ')}
-              title="Toggle automatic meme sounds on power cards & catches"
             >
               {eventMemeEnabled ? <Volume2 size={11} /> : <VolumeX size={11} />}
-              {eventMemeEnabled ? 'Auto ON' : 'Auto OFF'}
+              {eventMemeEnabled ? 'AUTO ON' : 'OFF'}
             </button>
             <button
               type="button"
               onClick={onClose}
-              className="p-1 text-slate-400 hover:text-white transition"
+              className="p-1 bg-[#111111] text-[#ffe100] cursor-pointer"
             >
-              <X size={14} />
+              <X size={14} strokeWidth={3} />
             </button>
           </div>
         </div>
 
-        {/* Live cooldown progress bar */}
-        <div className="h-1 w-full bg-white/5 overflow-hidden">
+        {/* Cooldown bar */}
+        <div className="h-2 w-full bg-white border-b-[2.5px] border-[#111111] overflow-hidden">
           <div
-            className="h-full bg-amber-400 transition-[width] duration-100 ease-linear"
+            className="h-full bg-[#ff2e2e] transition-[width] duration-100 ease-linear"
             style={{ width: `${cooldownPct}%` }}
           />
         </div>
 
         {/* Tabs */}
-        <div className="grid grid-cols-2 p-1.5 gap-1 border-b border-white/10 bg-black/20">
+        <div className="grid grid-cols-2 p-2 gap-1.5 border-b-[3px] border-[#111111] bg-white">
           <button
             type="button"
             onClick={() => setTab('clips')}
             className={[
-              'py-1 rounded-lg text-[11px] font-bold transition',
-              tab === 'clips'
-                ? 'bg-amber-400 text-slate-950'
-                : 'text-slate-300 hover:bg-white/5',
+              'comic-btn py-1 font-comic text-lg leading-none',
+              tab === 'clips' ? 'bg-[#ffe100] text-[#111111]' : 'bg-[#fffdf2] text-[#111111]',
             ].join(' ')}
           >
-            Meme Clips
+            MEME CLIPS
           </button>
           <button
             type="button"
             onClick={() => setTab('events')}
             className={[
-              'py-1 rounded-lg text-[11px] font-bold transition',
-              tab === 'events'
-                ? 'bg-amber-400 text-slate-950'
-                : 'text-slate-300 hover:bg-white/5',
+              'comic-btn py-1 font-comic text-lg leading-none',
+              tab === 'events' ? 'bg-[#00c2ff] text-[#111111]' : 'bg-[#fffdf2] text-[#111111]',
             ].join(' ')}
           >
-            Power Card SFX
+            POWER SFX
           </button>
         </div>
 
@@ -131,18 +123,18 @@ export const UnoSoundboardPane: React.FC<UnoSoundboardPaneProps> = ({
           {tab === 'clips' ? (
             <>
               {onCooldown && (
-                <div className="mb-2 text-center text-[10px] font-semibold text-amber-300 tabular-nums">
+                <div className="mb-2 text-center font-mono text-[10px] font-bold uppercase bg-[#ff2e2e] text-white border-2 border-[#111111] py-0.5 tabular-nums">
                   Cooldown: {(remainingMs / 1000).toFixed(1)}s
                 </div>
               )}
-              <div className="grid grid-cols-2 gap-1.5">
+              <div className="grid grid-cols-2 gap-2">
                 {SOUNDBOARD_CLIPS.map((clip) => (
                   <button
                     key={clip.id}
                     type="button"
                     disabled={onCooldown}
                     onClick={() => onPlaySound(clip.id)}
-                    className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-amber-500/20 disabled:opacity-40 disabled:cursor-not-allowed border border-white/10 text-[11px] font-medium text-slate-100 text-left truncate transition active:scale-95"
+                    className="comic-btn flex items-center gap-1.5 px-2 py-2 bg-white hover:bg-[#ffe100] text-[11px] font-extrabold text-[#111111] text-left truncate"
                   >
                     <span className="shrink-0">{clip.emoji}</span>
                     <span className="truncate">{clip.shortLabel}</span>
@@ -152,24 +144,24 @@ export const UnoSoundboardPane: React.FC<UnoSoundboardPaneProps> = ({
             </>
           ) : (
             <div className="space-y-2">
-              <p className="text-[10px] text-slate-400 px-0.5">
-                Choose meme sounds for power cards &amp; counters. Stacking +2/+4 increases volume, pitch &amp; bass!
+              <p className="font-mono text-[10px] font-bold leading-snug bg-[#ffe100]/45 border-2 border-[#111111] px-2 py-1">
+                Stacking +2/+4 pumps volume, pitch &amp; bass!
               </p>
               {EVENT_SOUND_SLOT_META.map(({ slot, title, hint }) => (
                 <div
                   key={slot}
-                  className="rounded-xl bg-white/5 border border-white/10 px-2.5 py-2 space-y-1"
+                  className="bg-white border-[2.5px] border-[#111111] shadow-[2px_2px_0_#111111] px-2.5 py-2 space-y-1.5"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div>
-                      <div className="text-[11px] font-bold text-white leading-tight">{title}</div>
-                      <div className="text-[10px] text-slate-400">{hint}</div>
+                      <div className="text-[11px] font-extrabold leading-tight">{title}</div>
+                      <div className="font-mono text-[9px] text-[#111111]/65">{hint}</div>
                     </div>
                     <button
                       type="button"
                       disabled={resolved[slot] === 'none'}
                       onClick={() => onPreviewSound(resolved[slot])}
-                      className="p-1.5 rounded-lg bg-white/8 hover:bg-amber-400/25 disabled:opacity-35 text-amber-300 transition shrink-0"
+                      className="comic-btn p-1.5 bg-[#ffe100] text-[#111111] shrink-0"
                       title="Preview locally"
                     >
                       <Play size={11} fill="currentColor" />
@@ -178,9 +170,9 @@ export const UnoSoundboardPane: React.FC<UnoSoundboardPaneProps> = ({
                   <select
                     value={resolved[slot]}
                     onChange={(e) => onSetEventSound(slot, e.target.value)}
-                    className="w-full rounded-lg bg-[#11151d] border border-white/15 px-2 py-1 text-[11px] text-slate-100 focus:outline-none focus:border-amber-300/60"
+                    className="w-full bg-[#fffdf2] border-2 border-[#111111] px-2 py-1 font-mono text-[10px] font-bold text-[#111111]"
                   >
-                    <option value="none">None (default synth only)</option>
+                    <option value="none">None (synth only)</option>
                     {SOUNDBOARD_CLIPS.map((clip) => (
                       <option key={clip.id} value={clip.id}>
                         {clip.emoji} {clip.label}
