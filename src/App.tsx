@@ -2,7 +2,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { UnoShell } from './components/uno/UnoShell';
 import type { LocalProfile } from './game/types';
 import { getRoomIdFromHash, loadLocalProfile, saveLocalProfile } from './services/profile';
-import { applyTheme, getInitialTheme, type CardSlopTheme } from './services/theme';
+import {
+  applyTheme,
+  getInitialTheme,
+  runThemeIrisTransition,
+  type CardSlopTheme,
+} from './services/theme';
 
 function getDefaultCloudUrl(): string {
   const envUrl = (import.meta as unknown as { env?: Record<string, string> }).env?.VITE_CLOUD_WS_URL;
@@ -23,9 +28,13 @@ export default function App() {
     applyTheme(theme);
   }, [theme]);
 
-  const handleToggleTheme = useCallback(() => {
-    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
-  }, []);
+  const handleToggleTheme = useCallback(
+    (origin?: { x: number; y: number }) => {
+      const next: CardSlopTheme = theme === 'dark' ? 'light' : 'dark';
+      runThemeIrisTransition(next, origin, () => setTheme(next));
+    },
+    [theme]
+  );
 
   const handleUpdateProfile = useCallback((patch: Partial<LocalProfile>) => {
     setProfile((prev) => {
@@ -36,7 +45,7 @@ export default function App() {
   }, []);
 
   return (
-    <div className="relative w-screen h-screen overflow-hidden bg-[#19121f] text-[#faf6e3] select-none">
+    <div className="relative w-screen h-screen overflow-hidden comic-bg cs-text select-none">
       <UnoShell
         theme={theme}
         onToggleTheme={handleToggleTheme}

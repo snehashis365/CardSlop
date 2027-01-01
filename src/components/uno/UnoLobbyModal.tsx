@@ -26,7 +26,7 @@ interface UnoLobbyModalProps {
   connectionStatus: string;
   joinError: string | null;
   theme: CardSlopTheme;
-  onToggleTheme: () => void;
+  onToggleTheme: (origin?: { x: number; y: number }) => void;
   onCreateRoom: () => void;
   onJoinRoom: (roomId: string) => void;
   onLeaveRoom: () => void;
@@ -156,7 +156,10 @@ export const UnoLobbyModal: React.FC<UnoLobbyModalProps> = ({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={onToggleTheme}
+              onClick={(e) => {
+                const r = e.currentTarget.getBoundingClientRect();
+                onToggleTheme({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+              }}
               className="comic-btn p-2 cs-surface-alt flex items-center justify-center"
               title={theme === 'dark' ? 'Switch to Daylight Issue (Light)' : 'Switch to Midnight Issue (Dark)'}
               aria-label="Toggle light or dark theme"

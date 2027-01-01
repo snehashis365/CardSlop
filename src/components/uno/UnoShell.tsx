@@ -21,7 +21,7 @@ interface UnoShellProps {
   cloudServerUrl: string;
   initialRoomId?: string | null;
   theme: CardSlopTheme;
-  onToggleTheme: () => void;
+  onToggleTheme: (origin?: { x: number; y: number }) => void;
   onUpdateProfile?: (patch: Partial<LocalProfile>) => void;
   onExitToVibePoly: () => void;
 }

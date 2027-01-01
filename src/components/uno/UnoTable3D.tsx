@@ -55,7 +55,7 @@ interface UnoTable3DProps {
   connectionStatus: string;
   latestToast: string | null;
   theme: CardSlopTheme;
-  onToggleTheme: () => void;
+  onToggleTheme: (origin?: { x: number; y: number }) => void;
 }
 
 const COLOR_LABELS: Record<UnoColor, string> = {
@@ -319,7 +319,10 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
         <div className="flex items-center gap-1.5 sm:gap-2 pointer-events-auto">
           <button
             type="button"
-            onClick={onToggleTheme}
+            onClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              onToggleTheme({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+            }}
             className="comic-btn p-2.5 min-w-[42px] min-h-[42px] flex items-center justify-center cs-surface"
             title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
             aria-label="Toggle light or dark theme"

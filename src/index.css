@@ -18,10 +18,23 @@
     padding: 0;
     overflow: hidden;
     overscroll-behavior: none;
-    background-color: #16191f;
+    background-color: #fffdf2;
     color: #111111;
     font-family: var(--font-sans);
   }
+}
+
+/* Circular iris reveal support for theme switching */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-old(root) {
+  z-index: 1;
+}
+::view-transition-new(root) {
+  z-index: 9999;
 }
 
 .font-comic {
@@ -33,27 +46,8 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Theme tokens: Daylight Issue (light) & Midnight Issue — Deep Plum (dark) */
+/* Theme tokens: Daylight Issue (light, default) & Midnight Issue — Deep Plum (dark) */
 :root,
-[data-theme="dark"] {
-  --cs-bg: #19121f;
-  --cs-surface: #251a2e;
-  --cs-surface-alt: #32243f;
-  --cs-dot: rgba(255, 46, 46, 0.13);
-  --cs-ink: #000000;
-  --cs-outline: rgba(255, 225, 0, 0.16);
-  --cs-text: #faf6e3;
-  --cs-text-muted: rgba(250, 246, 227, 0.68);
-  --cs-yellow-bg: #2a1d11;
-  --cs-yellow-dot: rgba(255, 225, 0, 0.2);
-  --cs-yellow-text: #ffe100;
-  --cs-divider: rgba(255, 255, 255, 0.12);
-  --cs-toggle-off: #3b2a47;
-  --cs-slider-track: #120d17;
-  --cs-badge-bg: #ffe100;
-  --cs-badge-text: #111111;
-}
-
 [data-theme="light"] {
   --cs-bg: #fffdf2;
   --cs-surface: #ffffff;
@@ -71,6 +65,25 @@
   --cs-slider-track: #ffffff;
   --cs-badge-bg: #111111;
   --cs-badge-text: #ffe100;
+}
+
+[data-theme="dark"] {
+  --cs-bg: #19121f;
+  --cs-surface: #251a2e;
+  --cs-surface-alt: #32243f;
+  --cs-dot: rgba(255, 46, 46, 0.13);
+  --cs-ink: #000000;
+  --cs-outline: rgba(255, 225, 0, 0.16);
+  --cs-text: #faf6e3;
+  --cs-text-muted: rgba(250, 246, 227, 0.68);
+  --cs-yellow-bg: #2a1d11;
+  --cs-yellow-dot: rgba(255, 225, 0, 0.2);
+  --cs-yellow-text: #ffe100;
+  --cs-divider: rgba(255, 255, 255, 0.12);
+  --cs-toggle-off: #3b2a47;
+  --cs-slider-track: #120d17;
+  --cs-badge-bg: #ffe100;
+  --cs-badge-text: #111111;
 }
 
 /* Comic Book / Pop-Brutalist Slam surfaces */
