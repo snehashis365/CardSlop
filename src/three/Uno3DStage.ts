@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { soundEngine } from '../services/audio';
 import { canPlayCard } from '../uno/deck';
 import type { UnoCard, UnoClientView, UnoLogEvent } from '../uno/types';
 import { UNO_3D_COLOR_HEX, UnoTextureCache } from './unoTextures';
@@ -934,6 +935,13 @@ export class Uno3DStage {
           1.05,
           (Math.random() - 0.5) * 0.22
         );
+        // Satisfying crisp card flick SFX synced to each dealt card launch
+        this.scheduledActions.push({
+          delay: launchDelay,
+          run: () => {
+            soundEngine.playCardDeal();
+          },
+        });
         const arriveAt = launchDelay + flyDur;
         if (pid === this.viewerId) {
           const cardToAdd = view.myHand[viewerDealtCount];
@@ -1450,12 +1458,14 @@ export class Uno3DStage {
     const maxAngle =
       n === 1 ? Math.PI : n === 2 ? Math.PI * 0.78 : n <= 4 ? Math.PI * 0.62 : Math.PI * 0.5;
 
+    const isPhone = this.container.clientWidth < 640 || (this.camera.aspect || 1) < 0.85;
     const cardScale = n >= 6 ? 0.54 : n >= 4 ? 0.64 : 0.74;
     const maxVisibleCards = n >= 6 ? 5 : n >= 4 ? 7 : 9;
     const fanHalfSpan = n >= 6 ? 0.42 : n >= 4 ? 0.68 : 0.92;
-    const plateScaleX = n >= 6 ? 1.56 : n >= 4 ? 1.88 : 2.2;
-    const plateScaleY = plateScaleX * (98 / 340);
-    const plateYBase = n >= 6 ? 1.28 : 1.58;
+    const basePlateX = n >= 6 ? 1.88 : n >= 4 ? 2.22 : 2.55;
+    const plateScaleX = basePlateX * (isPhone ? 1.28 : 1.0);
+    const plateScaleY = plateScaleX * (216 / 680);
+    const plateYBase = (n >= 6 ? 1.72 : 2.02) + (isPhone ? 0.14 : 0);
     const coasterR = n >= 6 ? 0.64 : 0.84;
 
     opponents.forEach((opp, idx) => {
@@ -1508,7 +1518,7 @@ export class Uno3DStage {
       ring.position.set(0, 0.03, 0);
       seat.add(ring);
 
-      // Compact separated fanned hand of rounded card-backs
+      // Compact separated fanned hand of rounded card-backs (raised cleanly above table & rim!)
       const shownCount = Math.min(maxVisibleCards, opp.handCount);
       for (let c = 0; c < shownCount; c++) {
         const t = shownCount === 1 ? 0 : (c / (shownCount - 1)) * 2 - 1;
@@ -1516,8 +1526,8 @@ export class Uno3DStage {
         cardGroup.scale.set(cardScale, cardScale, cardScale);
         cardGroup.position.set(
           t * Math.min(fanHalfSpan, shownCount * 0.1),
-          0.44 * (cardScale / 0.64) - Math.abs(t) * 0.04,
-          c * 0.01
+          0.92 * (cardScale / 0.64) + 0.08 - Math.abs(t) * 0.035,
+          c * 0.014
         );
         cardGroup.rotation.order = 'YXZ';
         cardGroup.rotation.x = Math.PI / 2 - 0.24;

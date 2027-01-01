@@ -148,13 +148,65 @@ class SoundEngine {
     notes.forEach((n, idx) => this.tone(n, 0.28, 'triangle', 0.075, undefined, idx * 0.12));
   }
 
+  private playNoiseBurst(
+    duration: number,
+    filterFreq: number,
+    q: number,
+    volume: number,
+    delay = 0,
+    filterType: BiquadFilterType = 'bandpass'
+  ) {
+    if (this.muted) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime + delay;
+    const length = Math.max(1, Math.floor(ctx.sampleRate * duration));
+    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i++) {
+      // Crisp front-loaded envelope for realistic paper/card flicks
+      const env = Math.pow(1 - i / length, 2.1);
+      data[i] = (Math.random() * 2 - 1) * env;
+    }
+
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = filterType;
+    filter.frequency.setValueAtTime(filterFreq, now);
+    filter.Q.setValueAtTime(q, now);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(volume, now + 0.004);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    src.start(now);
+    src.stop(now + duration + 0.01);
+  }
+
+  /** Crisp, tactile single-card deal flick with subtle random pitch variation. */
+  playCardDeal() {
+    const jitter = 0.88 + Math.random() * 0.28;
+    this.playNoiseBurst(0.055, 2400 * jitter, 1.35, 0.16);
+    this.tone(175 * jitter, 0.032, 'triangle', 0.038, 95 * jitter);
+  }
+
+  /** Crisp card slap/snap when landing on the discard pile. */
   playCardSnap() {
-    this.tone(360, 0.055, 'triangle', 0.06, 620);
-    this.tone(680, 0.04, 'sine', 0.03, 540, 0.025);
+    const jitter = 0.92 + Math.random() * 0.16;
+    this.playNoiseBurst(0.075, 1950 * jitter, 1.1, 0.2);
+    this.playNoiseBurst(0.03, 4200 * jitter, 0.9, 0.08, 0.006, 'highpass');
+    this.tone(240 * jitter, 0.048, 'triangle', 0.065, 110 * jitter);
   }
 
   playCardDraw() {
-    this.tone(290, 0.065, 'sine', 0.04, 410);
+    this.playCardDeal();
   }
 
   playCardSkip() {

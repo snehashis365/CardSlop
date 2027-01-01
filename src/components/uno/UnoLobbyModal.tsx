@@ -35,6 +35,8 @@ interface UnoLobbyModalProps {
   onSwitchToVibePoly: () => void;
 }
 
+const POWER_FREQ_STOPS = [0.5, 0.75, 1, 1.5, 2] as const;
+
 const ToggleSwitch: React.FC<{
   checked: boolean;
   disabled: boolean;
@@ -140,6 +142,14 @@ export const UnoLobbyModal: React.FC<UnoLobbyModalProps> = ({
   };
 
   const freq = roomState?.rules.powerCardFrequency ?? 1;
+  const freqIdx = Math.max(
+    0,
+    POWER_FREQ_STOPS.reduce<number>(
+      (best, stop, idx) =>
+        Math.abs(stop - freq) < Math.abs(POWER_FREQ_STOPS[best] - freq) ? idx : best,
+      2
+    )
+  );
 
   return (
     <div className="fixed inset-0 z-50 comic-bg cs-text overflow-y-auto vp-scroll p-3 sm:p-5 flex items-start sm:items-center justify-center">
@@ -479,29 +489,42 @@ export const UnoLobbyModal: React.FC<UnoLobbyModalProps> = ({
                   />
                 </div>
 
-                {/* Power Card Frequency Comic Slider */}
-                <div className="p-2.5 halftone-yellow border-[2.5px] border-black space-y-1.5">
+                {/* Power Card Frequency Comic Slider (even 5-stop scale, 1× dead center!) */}
+                <div className="p-2.5 halftone-yellow border-[2.5px] border-black space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-xs uppercase">Power Card Frequency</span>
                     <span className="font-mono font-bold text-xs bg-[#111111] text-[#ffe100] px-2 py-0.5 tabular-nums">
-                      {freq.toFixed(2).replace(/\.00$/, '')}×
+                      {POWER_FREQ_STOPS[freqIdx]}×
                     </span>
                   </div>
                   <input
                     type="range"
-                    min={0.5}
-                    max={2}
-                    step={0.25}
+                    min={0}
+                    max={POWER_FREQ_STOPS.length - 1}
+                    step={1}
                     disabled={!isHost}
-                    value={freq}
-                    onChange={(e) => updateRule('powerCardFrequency', Number(e.target.value))}
+                    value={freqIdx}
+                    onChange={(e) =>
+                      updateRule('powerCardFrequency', POWER_FREQ_STOPS[Number(e.target.value)] ?? 1)
+                    }
                     className="comic-slider w-full disabled:opacity-50"
-                    style={{ '--slider-pct': `${((freq - 0.5) / 1.5) * 100}%` } as React.CSSProperties}
+                    style={{ '--slider-pct': `${(freqIdx / (POWER_FREQ_STOPS.length - 1)) * 100}%` } as React.CSSProperties}
                   />
-                  <div className="flex justify-between font-mono text-[9px] font-bold uppercase">
-                    <span>0.5× Chill</span>
-                    <span>1× Official</span>
-                    <span>2× Chaos</span>
+                  <div className="grid grid-cols-5 font-mono text-[9px] font-bold uppercase text-center">
+                    {POWER_FREQ_STOPS.map((stop, idx) => (
+                      <button
+                        key={stop}
+                        type="button"
+                        disabled={!isHost}
+                        onClick={() => updateRule('powerCardFrequency', stop)}
+                        className={[
+                          'cursor-pointer disabled:cursor-not-allowed transition-transform active:scale-95',
+                          idx === freqIdx ? 'underline decoration-2 underline-offset-2 font-black' : 'opacity-70',
+                        ].join(' ')}
+                      >
+                        {stop}×
+                      </button>
+                    ))}
                   </div>
                 </div>
 

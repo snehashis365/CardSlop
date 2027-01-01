@@ -146,17 +146,17 @@ export class UnoTextureCache {
     // Transparent canvas so rounded corners are crisp with ZERO rectangular bleed
     ctx.clearRect(0, 0, CARD_W, CARD_H);
 
-    // Crisp white outer border with rounded corners
-    drawRoundedRect(ctx, 2, 2, CARD_W - 4, CARD_H - 4, 30);
-    ctx.fillStyle = '#ffffff';
+    // Crisp white outer border with bold comic ink outline (zero rectangular bleed)
+    drawRoundedRect(ctx, 4, 4, CARD_W - 8, CARD_H - 8, 30);
+    ctx.fillStyle = '#fffdf2';
     ctx.fill();
 
-    ctx.strokeStyle = 'rgba(0,0,0,0.16)';
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#111111';
+    ctx.lineWidth = 8;
     ctx.stroke();
 
     // Inner richly saturated panel
-    const pad = 16;
+    const pad = 18;
     const isWild = card.color === 'wild';
     const bgHex = isWild ? '#14171f' : UNO_3D_COLOR_HEX[card.color as UnoColor];
     const deepHex = isWild ? '#08090d' : UNO_3D_COLOR_DEEP[card.color as UnoColor];
@@ -178,7 +178,17 @@ export class UnoTextureCache {
     ctx.fillStyle = grad;
     ctx.fillRect(pad, pad, CARD_W - pad * 2, CARD_H - pad * 2);
 
-    ctx.fillStyle = 'rgba(255,255,255,0.08)';
+    // Subtle Ben-Day comic halftone dots along lower half
+    ctx.fillStyle = 'rgba(0,0,0,0.12)';
+    for (let hy = CARD_H * 0.55; hy < CARD_H - pad; hy += 18) {
+      for (let hx = pad; hx < CARD_W - pad; hx += 18) {
+        ctx.beginPath();
+        ctx.arc(hx + ((Math.floor(hy / 18) % 2) * 9), hy, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    ctx.fillStyle = 'rgba(255,255,255,0.11)';
     ctx.beginPath();
     ctx.moveTo(0, 0);
     ctx.lineTo(CARD_W * 0.8, 0);
@@ -294,16 +304,18 @@ export class UnoTextureCache {
 
     ctx.clearRect(0, 0, CARD_W, CARD_H);
 
-    drawRoundedRect(ctx, 2, 2, CARD_W - 4, CARD_H - 4, 30);
-    ctx.fillStyle = '#ffffff';
+    drawRoundedRect(ctx, 4, 4, CARD_W - 8, CARD_H - 8, 30);
+    ctx.fillStyle = '#fffdf2';
     ctx.fill();
 
-    ctx.strokeStyle = 'rgba(0,0,0,0.16)';
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#111111';
+    ctx.lineWidth = 8;
     ctx.stroke();
 
-    const pad = 16;
+    const pad = 18;
+    ctx.save();
     drawRoundedRect(ctx, pad, pad, CARD_W - pad * 2, CARD_H - pad * 2, 18);
+    ctx.clip();
     const bgGrad = ctx.createRadialGradient(
       CARD_W / 2,
       CARD_H / 2,
@@ -312,30 +324,44 @@ export class UnoTextureCache {
       CARD_H / 2,
       CARD_H * 0.65
     );
-    bgGrad.addColorStop(0, '#222630');
-    bgGrad.addColorStop(1, '#0d0f14');
+    bgGrad.addColorStop(0, '#2b2038');
+    bgGrad.addColorStop(1, '#110d17');
     ctx.fillStyle = bgGrad;
-    ctx.fill();
+    ctx.fillRect(pad, pad, CARD_W - pad * 2, CARD_H - pad * 2);
+
+    // Comic halftone dots on card back
+    ctx.fillStyle = 'rgba(255, 225, 0, 0.14)';
+    for (let hy = pad; hy < CARD_H - pad; hy += 20) {
+      for (let hx = pad; hx < CARD_W - pad; hx += 20) {
+        ctx.beginPath();
+        ctx.arc(hx + ((Math.floor(hy / 20) % 2) * 10), hy, 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
 
     ctx.save();
     ctx.translate(CARD_W / 2, CARD_H / 2);
     ctx.rotate(-0.36);
     ctx.beginPath();
     ctx.ellipse(0, 0, 94, 138, 0, 0, Math.PI * 2);
-    ctx.fillStyle = '#f0232b';
+    ctx.fillStyle = '#c81414';
     ctx.fill();
-    ctx.strokeStyle = '#ffd200';
-    ctx.lineWidth = 7;
+    ctx.strokeStyle = '#111111';
+    ctx.lineWidth = 10;
+    ctx.stroke();
+    ctx.strokeStyle = '#ffe100';
+    ctx.lineWidth = 6;
     ctx.stroke();
 
     ctx.rotate(0.2);
-    ctx.font = 'italic 900 88px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.font = 'italic 900 88px "Bangers", "Archivo", system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.lineWidth = 13;
-    ctx.strokeStyle = '#111318';
-    ctx.strokeText('UNO', 4, 6);
-    ctx.fillStyle = '#ffd200';
+    ctx.lineWidth = 14;
+    ctx.strokeStyle = '#111111';
+    ctx.strokeText('UNO', 5, 7);
+    ctx.fillStyle = '#ffe100';
     ctx.fillText('UNO', 0, 2);
     ctx.restore();
 
@@ -353,21 +379,45 @@ export class UnoTextureCache {
     const ctx = canvas.getContext('2d')!;
 
     const grad = ctx.createRadialGradient(size / 2, size / 2, 40, size / 2, size / 2, size / 2);
-    grad.addColorStop(0, '#1f6470');
-    grad.addColorStop(0.45, '#134352');
-    grad.addColorStop(0.82, '#0d293a');
-    grad.addColorStop(1, '#081b27');
+    grad.addColorStop(0, '#247380');
+    grad.addColorStop(0.45, '#174f5e');
+    grad.addColorStop(0.82, '#102e40');
+    grad.addColorStop(1, '#0a1c28');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, size, size);
 
-    ctx.strokeStyle = 'rgba(255, 214, 120, 0.16)';
-    ctx.lineWidth = 3;
+    // Subtle comic halftone Ben-Day dot pattern across felt
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.14)';
+    const step = 28;
+    for (let y = 0; y < size; y += step) {
+      for (let x = 0; x < size; x += step) {
+        const dx = x - size / 2;
+        const dy = y - size / 2;
+        const dist = Math.hypot(dx, dy) / (size / 2);
+        const dotR = 1.6 + dist * 2.2;
+        ctx.beginPath();
+        ctx.arc(x + ((Math.floor(y / step) % 2) * step) / 2, y, dotR, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Crisp comic ink + yellow outer & inner ring trim
+    ctx.strokeStyle = '#111111';
+    ctx.lineWidth = 12;
     ctx.beginPath();
     ctx.arc(size / 2, size / 2, size * 0.45, 0, Math.PI * 2);
     ctx.stroke();
 
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(255, 225, 0, 0.55)';
+    ctx.lineWidth = 4;
+    ctx.setLineDash([20, 14]);
+    ctx.beginPath();
+    ctx.arc(size / 2, size / 2, size * 0.45, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.strokeStyle = 'rgba(17, 17, 17, 0.45)';
+    ctx.lineWidth = 6;
     ctx.beginPath();
     ctx.arc(size / 2, size / 2, size * 0.29, 0, Math.PI * 2);
     ctx.stroke();
@@ -627,82 +677,120 @@ export class UnoTextureCache {
       this.nameplates.clear();
     }
 
-    const w = 340;
-    const h = 98;
+    // High-DPI (2x) Comic Book / Pop-Brutalist Slam nameplate — razor sharp on phones!
+    const w = 680;
+    const h = 216;
     const canvas = document.createElement('canvas');
     canvas.width = w;
     canvas.height = h;
     const ctx = canvas.getContext('2d')!;
+    ctx.clearRect(0, 0, w, h);
 
-    drawRoundedRect(ctx, 8, 16, w - 16, h - 22, 26);
-    ctx.fillStyle = isActive ? 'rgba(28, 36, 52, 0.96)' : 'rgba(14, 19, 28, 0.9)';
-    ctx.fill();
-    ctx.lineWidth = isActive ? 5 : 2.5;
-    ctx.strokeStyle =
-      unoState === 'catch' ? '#ff3b45' : isActive ? '#ffd200' : 'rgba(255,255,255,0.24)';
-    ctx.stroke();
+    // Hard black offset comic shadow
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(24, 54, w - 42, h - 70);
 
-    // Circular avatar (uses shared VibePoly profile picture when available!)
+    // Main sharp comic panel fill
+    ctx.fillStyle = unoState === 'catch' ? '#ff2e2e' : isActive ? '#ffe100' : '#fffdf2';
+    ctx.fillRect(10, 40, w - 42, h - 70);
+
+    // Subtle halftone corner strip
+    ctx.fillStyle = isActive ? 'rgba(200,20,20,0.16)' : 'rgba(17,17,17,0.08)';
+    for (let hy = 52; hy < h - 38; hy += 18) {
+      for (let hx = 18; hx < w - 44; hx += 18) {
+        ctx.beginPath();
+        ctx.arc(hx, hy, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Thick comic ink border
+    ctx.lineWidth = 10;
+    ctx.strokeStyle = '#111111';
+    ctx.strokeRect(10, 40, w - 42, h - 70);
+
+    // Square comic-framed avatar with offset shadow
+    const ax = 36;
+    const ay = 62;
+    const aSize = 102;
+    ctx.fillStyle = '#111111';
+    ctx.fillRect(ax + 7, ay + 7, aSize, aSize);
+
     ctx.save();
     ctx.beginPath();
-    ctx.arc(48, 54, 24, 0, Math.PI * 2);
+    ctx.rect(ax, ay, aSize, aSize);
+    ctx.clip();
     ctx.fillStyle = accentHex;
-    ctx.fill();
+    ctx.fillRect(ax, ay, aSize, aSize);
     const imgEntry = avatarDataUrl ? this.avatarImages.get(avatarDataUrl) : undefined;
     if (imgEntry instanceof HTMLImageElement) {
-      ctx.save();
-      ctx.clip();
-      ctx.drawImage(imgEntry, 24, 30, 48, 48);
-      ctx.restore();
+      ctx.drawImage(imgEntry, ax, ay, aSize, aSize);
     } else {
-      ctx.font = '900 19px "Plus Jakarta Sans", system-ui, sans-serif';
+      ctx.font = '900 44px "Bangers", "Archivo", system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#111111';
+      ctx.fillText(name.slice(0, 2).toUpperCase(), ax + aSize / 2 + 2, ay + aSize / 2 + 4);
       ctx.fillStyle = '#ffffff';
-      ctx.fillText(name.slice(0, 2).toUpperCase(), 48, 55);
+      ctx.fillText(name.slice(0, 2).toUpperCase(), ax + aSize / 2, ay + aSize / 2 + 2);
     }
-    ctx.beginPath();
-    ctx.arc(48, 54, 24, 0, Math.PI * 2);
-    ctx.strokeStyle = isActive ? '#ffd200' : 'rgba(255,255,255,0.75)';
-    ctx.lineWidth = 3.5;
-    ctx.stroke();
     ctx.restore();
 
+    ctx.lineWidth = 7;
+    ctx.strokeStyle = '#111111';
+    ctx.strokeRect(ax, ay, aSize, aSize);
+
+    // Bold comic name
+    const textInk = unoState === 'catch' ? '#ffffff' : '#111111';
     ctx.textAlign = 'left';
-    ctx.font = '800 24px "Plus Jakarta Sans", system-ui, sans-serif';
-    ctx.fillStyle = '#ffffff';
-    const display = (isBot ? name.replace(/\s*bot$/i, '') : name).slice(0, 14);
-    ctx.fillText(display, 84, 43);
+    ctx.textBaseline = 'top';
+    ctx.font = '900 56px "Bangers", "Archivo", system-ui, sans-serif';
+    ctx.fillStyle = textInk;
+    const display = (isBot ? name.replace(/\s*bot$/i, '') : name).slice(0, 13).toUpperCase();
+    ctx.fillText(display, 162, 58);
 
+    // Crisp card count pill + optional score
+    const sub = `${handCount} CARD${handCount === 1 ? '' : 'S'}${scoreText ? ` · ${scoreText.toUpperCase()}` : ''}`;
+    ctx.font = '700 32px "Space Mono", ui-monospace, monospace';
+    ctx.fillStyle = unoState === 'catch' ? '#ffe100' : '#111111';
+    ctx.fillText(sub, 162, 126);
+
+    // Chunky BOT stamp
     if (isBot) {
-      const textW = ctx.measureText(display).width;
-      const bx = Math.min(w - 66, 94 + textW);
-      drawRoundedRect(ctx, bx, 31, 44, 22, 8);
-      ctx.fillStyle = 'rgba(255,255,255,0.16)';
-      ctx.fill();
+      const bw = 96;
+      const bh = 40;
+      const bx = w - bw - 50;
+      const by = 122;
+      ctx.fillStyle = '#111111';
+      ctx.fillRect(bx, by, bw, bh);
       ctx.textAlign = 'center';
-      ctx.font = '800 12px "Plus Jakarta Sans", system-ui, sans-serif';
-      ctx.fillStyle = '#e2e8f0';
-      ctx.fillText('BOT', bx + 22, 43);
-      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.font = '700 22px "Space Mono", ui-monospace, monospace';
+      ctx.fillStyle = '#ffe100';
+      ctx.fillText('BOT', bx + bw / 2, by + bh / 2 + 1);
     }
 
-    ctx.font = '700 19px "DM Sans", system-ui, sans-serif';
-    ctx.fillStyle = '#cbd5e1';
-    const sub = `${handCount} card${handCount === 1 ? '' : 's'}${scoreText ? ` · ${scoreText}` : ''}`;
-    ctx.fillText(sub, 84, 68);
-
+    // Tilted UNO! / CATCH! comic burst stamp
     if (unoState !== 'none') {
-      drawRoundedRect(ctx, w - 100, 2, 86, 30, 15);
-      ctx.fillStyle = unoState === 'catch' ? '#ff3b45' : '#ffd200';
-      ctx.fill();
+      ctx.save();
+      ctx.translate(w - 132, 38);
+      ctx.rotate(-0.08);
+      ctx.fillStyle = '#111111';
+      ctx.fillRect(-94 + 6, -28 + 6, 188, 56);
+      ctx.fillStyle = unoState === 'catch' ? '#ff2e2e' : '#ffe100';
+      ctx.fillRect(-94, -28, 188, 56);
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = '#111111';
+      ctx.strokeRect(-94, -28, 188, 56);
       ctx.textAlign = 'center';
-      ctx.font = '900 15px "Plus Jakarta Sans", system-ui, sans-serif';
-      ctx.fillStyle = unoState === 'catch' ? '#ffffff' : '#111318';
-      ctx.fillText(unoState === 'catch' ? 'CATCH!' : 'UNO!', w - 57, 18);
+      ctx.textBaseline = 'middle';
+      ctx.font = '900 36px "Bangers", "Archivo", system-ui, sans-serif';
+      ctx.fillStyle = unoState === 'catch' ? '#ffe100' : '#c81414';
+      ctx.fillText(unoState === 'catch' ? 'CATCH! +2' : 'UNO!', 0, 2);
+      ctx.restore();
     }
 
-    const tex = configureColorTex(canvas, 4);
+    const tex = configureColorTex(canvas, 8);
     this.nameplates.set(key, tex);
     return tex;
   }
