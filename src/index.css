@@ -152,21 +152,32 @@
 .comic-btn {
   border: 3px solid var(--cs-ink);
   box-shadow: 4px 4px 0px var(--cs-ink);
-  transition: transform 80ms ease, box-shadow 80ms ease;
+  transition:
+    transform 110ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 110ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 110ms ease;
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
   user-select: none;
+  will-change: transform;
 }
 @media (hover: hover) and (pointer: fine) {
   .comic-btn:hover:not(:disabled) {
-    transform: translate(-1px, -1px);
-    box-shadow: 5px 5px 0px var(--cs-ink);
+    transform: translate(-2px, -2px);
+    box-shadow: 6px 6px 0px var(--cs-ink);
+    filter: brightness(1.03);
   }
 }
 .comic-btn:active:not(:disabled) {
-  transform: translate(3px, 3px);
-  box-shadow: 1px 1px 0px var(--cs-ink);
+  transform: translate(3.5px, 3.5px) scale(0.985);
+  box-shadow: 0.5px 0.5px 0px var(--cs-ink);
+  filter: brightness(0.96);
+  transition-duration: 50ms;
+}
+.comic-btn:focus-visible {
+  outline: 3px solid #00c2ff;
+  outline-offset: 2px;
 }
 .comic-btn:disabled {
   opacity: 0.45;
@@ -186,33 +197,60 @@
   border-radius: 3px;
 }
 
-/* Chunky comic range slider */
+/* Chunky tactile comic range slider with live filled track */
 input[type="range"].comic-slider {
   -webkit-appearance: none;
   appearance: none;
-  height: 12px;
-  background: var(--cs-slider-track);
+  height: 14px;
+  background-color: var(--cs-slider-track);
+  background-image: linear-gradient(#ff2e2e, #ff2e2e);
+  background-repeat: no-repeat;
+  background-size: var(--slider-pct, 33.33%) 100%;
   border: 3px solid var(--cs-ink);
+  box-shadow: 2px 2px 0 var(--cs-ink);
   outline: none;
+  cursor: pointer;
+  touch-action: pan-x;
+  -webkit-tap-highlight-color: transparent;
 }
 input[type="range"].comic-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
+  background: #ffe100;
+  border: 3px solid var(--cs-ink);
+  box-shadow: 3px 3px 0 var(--cs-ink);
+  cursor: grab;
+  transition:
+    transform 120ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 120ms ease,
+    background-color 120ms ease;
+}
+input[type="range"].comic-slider:active::-webkit-slider-thumb {
+  cursor: grabbing;
+  transform: scale(1.18);
   background: #ff2e2e;
-  border: 3px solid #111111;
-  box-shadow: 2px 2px 0 #111111;
-  cursor: pointer;
+  box-shadow: 1px 1px 0 var(--cs-ink);
 }
 input[type="range"].comic-slider::-moz-range-thumb {
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
   border-radius: 0;
+  background: #ffe100;
+  border: 3px solid var(--cs-ink);
+  box-shadow: 3px 3px 0 var(--cs-ink);
+  cursor: grab;
+  transition:
+    transform 120ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 120ms ease,
+    background-color 120ms ease;
+}
+input[type="range"].comic-slider:active::-moz-range-thumb {
+  cursor: grabbing;
+  transform: scale(1.18);
   background: #ff2e2e;
-  border: 3px solid #111111;
-  box-shadow: 2px 2px 0 #111111;
-  cursor: pointer;
+  box-shadow: 1px 1px 0 var(--cs-ink);
 }
 
 /* Snappy entrance animations */

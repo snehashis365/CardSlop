@@ -45,13 +45,16 @@ const ToggleSwitch: React.FC<{
     disabled={disabled}
     onClick={() => onChange(!checked)}
     className={[
-      'relative w-12 h-7 border-[2.5px] border-black transition-colors shrink-0 flex items-center px-0.5',
-      checked ? 'bg-[#00d26a] justify-end' : 'bg-[var(--cs-toggle-off)] justify-start',
+      'relative w-[52px] h-7 border-[2.5px] border-black shadow-[2px_2px_0_#000] transition-colors duration-150 shrink-0 active:translate-y-[1px] active:shadow-[1px_1px_0_#000] touch-manipulation',
+      checked ? 'bg-[#00d26a]' : 'bg-[var(--cs-toggle-off)]',
       disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer',
     ].join(' ')}
     aria-pressed={checked}
   >
-    <span className="w-5 h-5 bg-[#faf6e3] border-2 border-black block" />
+    <span
+      className="w-5 h-5 bg-[#faf6e3] border-2 border-black block absolute top-[1.5px] left-[2px] transition-transform duration-150 ease-[cubic-bezier(0.34,1.56,0.64,1)]"
+      style={{ transform: checked ? 'translateX(22px)' : 'translateX(0px)' }}
+    />
   </button>
 );
 
@@ -493,6 +496,7 @@ export const UnoLobbyModal: React.FC<UnoLobbyModalProps> = ({
                     value={freq}
                     onChange={(e) => updateRule('powerCardFrequency', Number(e.target.value))}
                     className="comic-slider w-full disabled:opacity-50"
+                    style={{ '--slider-pct': `${((freq - 0.5) / 1.5) * 100}%` } as React.CSSProperties}
                   />
                   <div className="flex justify-between font-mono text-[9px] font-bold uppercase">
                     <span>0.5× Chill</span>

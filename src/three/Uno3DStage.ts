@@ -173,6 +173,7 @@ export class Uno3DStage {
   private targetGlowColor = new THREE.Color(UNO_3D_COLOR_HEX.red);
   private isMyTurn = false;
   private canDrawNow = false;
+  private activeDealCounts: Record<string, number> | null = null;
   private selectedWildCardId: string | null = null;
   private disposed = false;
   private rafId = 0;
@@ -352,8 +353,19 @@ export class Uno3DStage {
     // Re-render opponent nameplates cleanly once any VibePoly avatar image finishes decoding
     this.textures.setAvatarLoadCallback(() => {
       if (this.displayedView && !this.disposed) {
-        const activeId = this.displayedView.turnOrder[this.displayedView.activePlayerIndex] ?? null;
-        this.rebuildOpponents(this.displayedView, this.viewerId, activeId);
+        const activeId = this.activeStep
+          ? null
+          : this.displayedView.turnOrder[this.displayedView.activePlayerIndex] ?? null;
+        if (this.activeDealCounts) {
+          this.rebuildOpponentsWithCounts(
+            this.displayedView,
+            this.viewerId,
+            null,
+            this.activeDealCounts
+          );
+        } else {
+          this.rebuildOpponents(this.displayedView, this.viewerId, activeId);
+        }
       }
     });
 
@@ -551,7 +563,10 @@ export class Uno3DStage {
   }
 
   setSelectedWildCard(cardId: string | null): void {
+    if (this.selectedWildCardId === cardId) return;
     this.selectedWildCardId = cardId;
+    // Never interrupt an active opening deal / animation by rebuilding the full hand early
+    if (this.activeStep) return;
     if (this.displayedView) {
       this.rebuildHand(this.displayedView, cardId);
     }
@@ -891,13 +906,15 @@ export class Uno3DStage {
   /** Plays a true one-by-one round-robin deal (hands start EMPTY during shuffle!) + starter flip! */
   private spawnOpeningDeal(view: UnoClientView, speedMult: number): number {
     const shuffleEnd = this.spawnShuffleAnimation(0, speedMult);
-    const dealStart = shuffleEnd + 0.04 / speedMult;
+    const dealStart = shuffleEnd + 0.08 / speedMult;
     const seats = view.turnOrder.length > 0 ? view.turnOrder : view.players.map((p) => p.id);
-    const stagger = 0.04 / speedMult;
-    const flyDur = 0.22 / speedMult;
+    const baseStagger = seats.length >= 5 ? 0.058 : 0.085;
+    const stagger = baseStagger / speedMult;
+    const flyDur = 0.29 / speedMult;
     const maxHandSize = Math.max(1, ...view.players.map((p) => p.handCount));
     const dealtCounts: Record<string, number> = {};
     for (const pid of seats) dealtCounts[pid] = 0;
+    this.activeDealCounts = dealtCounts;
 
     let idx = 0;
     let viewerDealtCount = 0;
@@ -914,8 +931,8 @@ export class Uno3DStage {
           dest,
           launchDelay,
           flyDur,
-          0.9,
-          (Math.random() - 0.5) * 0.26
+          1.05,
+          (Math.random() - 0.5) * 0.22
         );
         const arriveAt = launchDelay + flyDur;
         if (pid === this.viewerId) {
@@ -954,9 +971,9 @@ export class Uno3DStage {
           DISCARD_PILE_POS.y + slot.y,
           DISCARD_PILE_POS.z + slot.z
         ),
-        dealEnd + 0.02 / speedMult,
-        0.3 / speedMult,
-        1.05,
+        dealEnd + 0.08 / speedMult,
+        0.34 / speedMult,
+        1.1,
         slot.yaw
       );
       this.spawnShockwave(
@@ -1333,6 +1350,7 @@ export class Uno3DStage {
   private finishActiveStep(): void {
     const step = this.activeStep;
     this.activeStep = null;
+    this.activeDealCounts = null;
     if (!step) return;
 
     this.displayedView = step.view;
@@ -1684,7 +1702,11 @@ export class Uno3DStage {
 
     if (this.activeStep) {
       this.stepTimer += dt;
-      if (this.stepTimer >= this.stepDuration && this.flyingCards.length === 0) {
+      if (
+        this.stepTimer >= this.stepDuration &&
+        this.flyingCards.length === 0 &&
+        this.scheduledActions.length === 0
+      ) {
         this.finishActiveStep();
       }
     }
