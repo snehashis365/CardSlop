@@ -102,3 +102,50 @@ export function setRoomHash(roomId: string, kind: 'room' | 'cloud' | 'uno' = 'un
     window.history.replaceState(null, '', next);
   }
 }
+
+export interface ActiveMatchSession {
+  roomId: string;
+  sessionId: string;
+  savedAt: number;
+}
+
+const SESSION_KEY = 'cardslop_active_session_v1';
+
+export function saveActiveSession(roomId: string, sessionId: string): void {
+  try {
+    const payload: ActiveMatchSession = {
+      roomId: roomId.trim().toLowerCase(),
+      sessionId,
+      savedAt: Date.now(),
+    };
+    window.localStorage.setItem(SESSION_KEY, JSON.stringify(payload));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function loadActiveSession(): ActiveMatchSession | null {
+  try {
+    const raw = window.localStorage.getItem(SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<ActiveMatchSession>;
+    if (parsed.roomId && parsed.sessionId) {
+      return {
+        roomId: parsed.roomId.toLowerCase(),
+        sessionId: parsed.sessionId,
+        savedAt: parsed.savedAt ?? 0,
+      };
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return null;
+}
+
+export function clearActiveSession(): void {
+  try {
+    window.localStorage.removeItem(SESSION_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}

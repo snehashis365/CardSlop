@@ -93,13 +93,17 @@ export class UnoRoom extends DurableObject<UnoEnv> {
     const now = Date.now();
     let nextAt = Number.POSITIVE_INFINITY;
 
-    // Give human players a crisp window to press Catch before a bot does it
-    if (
-      state.unoCatchTargetId &&
-      state.players.some((p) => p.isBot && p.id !== state.unoCatchTargetId)
-    ) {
-      const target = state.players.find((p) => p.id === state.unoCatchTargetId);
-      nextAt = Math.min(nextAt, now + (target?.isBot ? 1200 : 1900));
+    // Schedule auto-catch (or manual bot catch) right after the 2s UNO grace window expires
+    if (state.unoCatchTargetId && state.rules.unoCallEnabled) {
+      if (state.rules.autoUnoCatch && state.unoGraceUntil) {
+        nextAt = Math.min(nextAt, state.unoGraceUntil + 50);
+      } else if (
+        !state.rules.autoUnoCatch &&
+        state.players.some((p) => p.isBot && p.id !== state.unoCatchTargetId)
+      ) {
+        const graceTarget = state.unoGraceUntil ?? now + 1200;
+        nextAt = Math.min(nextAt, Math.max(now + 400, graceTarget + 350));
+      }
     }
 
     const ap = getActiveUnoPlayer(state);
@@ -166,9 +170,12 @@ export class UnoRoom extends DurableObject<UnoEnv> {
     }
 
     if (request.headers.get('Upgrade') !== 'websocket') {
-      return new Response(JSON.stringify({ ok: true, roomId, phase: state.phase }), {
-        headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
-      });
+      return new Response(
+        JSON.stringify({ ok: true, roomId, phase: state.phase, sessionId: state.sessionId }),
+        {
+          headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
+        }
+      );
     }
 
     const pair = new WebSocketPair();
@@ -309,6 +316,17 @@ export class UnoRoom extends DurableObject<UnoEnv> {
       return;
     }
     const now = Date.now();
+
+    if (
+      cur.rules.unoCallEnabled &&
+      cur.rules.autoUnoCatch &&
+      cur.unoCatchTargetId &&
+      cur.unoGraceUntil &&
+      now >= cur.unoGraceUntil
+    ) {
+      this.applyAndBroadcast({ type: 'AUTO_CATCH_UNO', now });
+      return;
+    }
 
     const botAction = decideUnoBotAction(cur, now);
     if (botAction) {

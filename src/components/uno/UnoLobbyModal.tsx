@@ -8,6 +8,7 @@ import {
   Edit3,
   Moon,
   Plus,
+  Share2,
   Sun,
   Trash2,
   X,
@@ -27,6 +28,9 @@ interface UnoLobbyModalProps {
   joinError: string | null;
   theme: CardSlopTheme;
   onToggleTheme: (origin?: { x: number; y: number }) => void;
+  rejoinPrompt?: { roomId: string; sessionId: string } | null;
+  onRejoinMatch?: () => void;
+  onDismissRejoin?: () => void;
   onCreateRoom: () => void;
   onJoinRoom: (roomId: string) => void;
   onLeaveRoom: () => void;
@@ -67,6 +71,9 @@ export const UnoLobbyModal: React.FC<UnoLobbyModalProps> = ({
   joinError,
   theme,
   onToggleTheme,
+  rejoinPrompt,
+  onRejoinMatch,
+  onDismissRejoin,
   onCreateRoom,
   onJoinRoom,
   onLeaveRoom,
@@ -161,9 +168,6 @@ export const UnoLobbyModal: React.FC<UnoLobbyModalProps> = ({
               <Zap size={20} fill="currentColor" strokeWidth={2.5} />
               <span className="font-comic text-2xl sm:text-3xl leading-none">CardSlop</span>
             </div>
-            <span className="hidden sm:inline-block bg-[#00c2ff] text-[#111111] font-mono font-bold text-[11px] px-2.5 py-1 border-[2.5px] border-black shadow-[3px_3px_0_#000]">
-              Cloud · Hidden Hands
-            </span>
           </div>
 
           <div className="flex items-center gap-2">
@@ -214,6 +218,35 @@ export const UnoLobbyModal: React.FC<UnoLobbyModalProps> = ({
             )}
           </div>
         </header>
+
+        {!roomState && rejoinPrompt && (
+          <div className="comic-panel halftone-yellow px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <span className="font-comic text-xl leading-none block">
+                ONGOING MATCH FOUND!
+              </span>
+              <span className="font-mono text-[11px] font-bold uppercase opacity-85">
+                Room #{rejoinPrompt.roomId} is still in progress. Rejoin your seat?
+              </span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={onRejoinMatch}
+                className="comic-btn px-4 py-2 bg-[#00d26a] text-[#111111] font-comic text-lg uppercase leading-none"
+              >
+                REJOIN!
+              </button>
+              <button
+                type="button"
+                onClick={onDismissRejoin}
+                className="comic-btn px-3 py-2 cs-surface cs-text font-mono text-[11px] font-bold uppercase leading-none"
+              >
+                Dismiss
+              </button>
+            </div>
+          </div>
+        )}
 
         {!roomState ? (
           /* LANDING: Comic Hero Entry */
@@ -268,9 +301,14 @@ export const UnoLobbyModal: React.FC<UnoLobbyModalProps> = ({
                 <Edit3 size={16} className="shrink-0 cs-text" />
               </div>
 
-              <p className="text-xs font-bold leading-snug">
-                Server-verified hidden hands, stacking chaos, meme soundboard &amp; live 3D tabletop!
-              </p>
+              <div className="space-y-1.5">
+                <p className="font-mono text-[10px] font-bold uppercase tracking-wide bg-[#111111]/10 px-2 py-1 border-l-[3px] border-[#c81414]">
+                  Tap photo to upload · Tap name to edit
+                </p>
+                <p className="text-xs font-bold leading-snug">
+                  Synced with VibePoly! Jump in with 2–8 friends or bots on the 3D comic tabletop.
+                </p>
+              </div>
             </section>
 
             {/* Create / Join Panel */}
@@ -350,23 +388,56 @@ export const UnoLobbyModal: React.FC<UnoLobbyModalProps> = ({
                   )}
                 </div>
                 <div className="flex items-center gap-2.5 cs-surface border-[3px] border-black p-2 shadow-[3px_3px_0_#000]">
-                  <div
-                    className="w-10 h-10 border-[2.5px] border-black flex items-center justify-center font-comic text-lg text-white shrink-0 overflow-hidden"
+                  <button
+                    type="button"
+                    onClick={() => avatarInputRef.current?.click()}
+                    className="relative w-12 h-12 border-[2.5px] border-black flex items-center justify-center font-comic text-lg text-white shrink-0 overflow-hidden group cursor-pointer"
                     style={{ background: profile.accentColor }}
+                    title="Upload avatar photo"
                   >
                     {profile.avatarDataUrl ? (
                       <img src={profile.avatarDataUrl} alt="" className="w-full h-full object-cover" />
                     ) : (
                       profile.name.slice(0, 2).toUpperCase()
                     )}
-                  </div>
+                    <span className="absolute inset-0 bg-black/55 opacity-0 group-hover:opacity-100 flex items-center justify-center transition">
+                      <Camera size={14} className="text-white" />
+                    </span>
+                  </button>
+                  <input
+                    ref={avatarInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => void handleAvatarUpload(e.target.files?.[0])}
+                  />
                   <div className="flex-1 min-w-0">
                     <div className="font-mono text-[9px] font-bold uppercase cs-muted">
-                      {roomState.players.length} / {roomState.rules.maxPlayers} SEATS
+                      {roomState.players.length} / {roomState.rules.maxPlayers} SEATS · EDIT PROFILE
                     </div>
-                    <div className="font-comic text-xl leading-tight truncate cs-text">{profile.name}</div>
+                    <input
+                      type="text"
+                      maxLength={20}
+                      value={profile.name}
+                      onChange={(e) => onUpdateProfile?.({ name: e.target.value })}
+                      className="w-full bg-transparent border-0 border-b-2 cs-divider focus:border-[#c81414] focus:outline-none p-0 font-comic text-xl leading-tight cs-text"
+                    />
                   </div>
+                  <Edit3 size={14} className="shrink-0 cs-text opacity-70" />
                 </div>
+
+                {/* Big, prominent Invite Friends button */}
+                <button
+                  type="button"
+                  onClick={handleCopy}
+                  className={[
+                    'comic-btn w-full py-2.5 px-3 flex items-center justify-center gap-2 font-comic text-xl tracking-wide uppercase leading-none',
+                    copied ? 'bg-[#00d26a] text-[#111111]' : 'bg-[#00c2ff] text-[#111111]',
+                  ].join(' ')}
+                >
+                  {copied ? <Check size={18} strokeWidth={3} /> : <Share2 size={18} strokeWidth={2.5} />}
+                  <span>{copied ? 'INVITE LINK COPIED!' : `INVITE FRIENDS (#${roomState.roomId})`}</span>
+                </button>
               </div>
 
               <div className="comic-panel cs-surface p-3.5 flex-1 flex flex-col gap-2.5">
@@ -451,6 +522,21 @@ export const UnoLobbyModal: React.FC<UnoLobbyModalProps> = ({
                     onChange={(v) => updateRule('allowStacking', v)}
                   />
                 </div>
+                {roomState.rules.allowStacking && (
+                  <div className="flex items-center justify-between gap-2 p-2 cs-surface-alt border-2 border-black">
+                    <div>
+                      <span className="font-bold block">Matching stacks only</span>
+                      <span className="text-[10px] font-mono cs-muted">
+                        +2 only on +2 · +4 only on +4
+                      </span>
+                    </div>
+                    <ToggleSwitch
+                      checked={roomState.rules.strictMatchingStacks ?? true}
+                      disabled={!isHost}
+                      onChange={(v) => updateRule('strictMatchingStacks', v)}
+                    />
+                  </div>
+                )}
                 <div className="flex items-center justify-between gap-2 p-2 cs-surface-alt border-2 border-black">
                   <span className="font-bold">Draw until playable</span>
                   <ToggleSwitch
@@ -473,13 +559,28 @@ export const UnoLobbyModal: React.FC<UnoLobbyModalProps> = ({
                   />
                 </div>
                 <div className="flex items-center justify-between gap-2 p-2 cs-surface-alt border-2 border-black">
-                  <span className="font-bold">UNO Call &amp; +2 Catch</span>
+                  <span className="font-bold">UNO Call &amp; +2 penalty</span>
                   <ToggleSwitch
                     checked={roomState.rules.unoCallEnabled}
                     disabled={!isHost}
                     onChange={(v) => updateRule('unoCallEnabled', v)}
                   />
                 </div>
+                {roomState.rules.unoCallEnabled && (
+                  <div className="flex items-center justify-between gap-2 p-2 cs-surface-alt border-2 border-black">
+                    <div>
+                      <span className="font-bold block">Auto UNO catch (2s grace)</span>
+                      <span className="text-[10px] font-mono cs-muted">
+                        Off = manual Catch! button
+                      </span>
+                    </div>
+                    <ToggleSwitch
+                      checked={roomState.rules.autoUnoCatch ?? true}
+                      disabled={!isHost}
+                      onChange={(v) => updateRule('autoUnoCatch', v)}
+                    />
+                  </div>
+                )}
                 <div className="flex items-center justify-between gap-2 p-2 cs-surface-alt border-2 border-black">
                   <span className="font-bold">No power card finish (+2 penalty)</span>
                   <ToggleSwitch

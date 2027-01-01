@@ -30,6 +30,7 @@ import {
 export function createInitialUnoState(roomId: string, rules?: Partial<UnoRules>): UnoState {
   return {
     roomId,
+    sessionId: null,
     stateVersion: 1,
     phase: 'lobby',
     rules: { ...DEFAULT_UNO_RULES, ...rules },
@@ -46,6 +47,7 @@ export function createInitialUnoState(roomId: string, rules?: Partial<UnoRules>)
     drawnCardId: null,
     pendingChallenge: null,
     unoCatchTargetId: null,
+    unoGraceUntil: null,
     turnDeadline: null,
     lastRoundSummary: null,
     winnerId: null,
@@ -183,6 +185,7 @@ function finishRound(
   state.pendingChallenge = null;
   state.drawnCardId = null;
   state.unoCatchTargetId = null;
+  state.unoGraceUntil = null;
   state.turnDeadline = null;
 
   const matchOver = state.rules.scoreTarget === 0 || winner.score >= state.rules.scoreTarget;
@@ -232,6 +235,9 @@ function setupRound(state: UnoState, out: UnoLogEvent[], now: number, resetScore
 
   state.lastRoundSummary = null;
   state.turnOrder = state.players.map((p) => p.id);
+  if (resetScores || !state.sessionId) {
+    state.sessionId = `${state.roomId}-${now.toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+  }
   state.direction = 1;
   state.activePlayerIndex = 0;
   state.pendingDraw = 0;
@@ -239,6 +245,7 @@ function setupRound(state: UnoState, out: UnoLogEvent[], now: number, resetScore
   state.drawnCardId = null;
   state.pendingChallenge = null;
   state.unoCatchTargetId = null;
+  state.unoGraceUntil = null;
 
   const deck = cryptoShuffle(createOfficialUnoDeck(state.rules.powerCardFrequency ?? 1));
   for (const p of state.players) {
@@ -470,6 +477,7 @@ export function unoReducer(input: UnoState, action: UnoAction): UnoReduceResult 
       const sender = state.players.find((p) => p.id === action.playerId);
       if (!sender?.isHost) return fail('Only the host can return to the lobby.');
       state.phase = 'lobby';
+      state.sessionId = null;
       state.turnOrder = [];
       state.activePlayerIndex = 0;
       state.drawPile = [];
@@ -479,6 +487,7 @@ export function unoReducer(input: UnoState, action: UnoAction): UnoReduceResult 
       state.drawnCardId = null;
       state.pendingChallenge = null;
       state.unoCatchTargetId = null;
+      state.unoGraceUntil = null;
       state.turnDeadline = null;
       state.lastRoundSummary = null;
       state.winnerId = null;
@@ -549,6 +558,7 @@ export function unoReducer(input: UnoState, action: UnoAction): UnoReduceResult 
       player.saidUno = true;
       if (state.unoCatchTargetId === player.id) {
         state.unoCatchTargetId = null;
+        state.unoGraceUntil = null;
       }
       pushEvent(
         state,
@@ -571,6 +581,9 @@ export function unoReducer(input: UnoState, action: UnoAction): UnoReduceResult 
       if (!state.unoCatchTargetId || state.unoCatchTargetId !== action.targetId) {
         return fail('No player to catch right now.');
       }
+      if (state.unoGraceUntil && now < state.unoGraceUntil) {
+        return fail('Player still has grace time to say UNO!');
+      }
       if (action.playerId === action.targetId) return fail('Cannot catch yourself.');
       const catcher = state.players.find((p) => p.id === action.playerId);
       const target = state.players.find((p) => p.id === action.targetId);
@@ -578,6 +591,7 @@ export function unoReducer(input: UnoState, action: UnoAction): UnoReduceResult 
 
       drawCardsIntoHand(state, target, 2, newEvents, now);
       state.unoCatchTargetId = null;
+      state.unoGraceUntil = null;
       pushEvent(
         state,
         newEvents,
@@ -589,6 +603,37 @@ export function unoReducer(input: UnoState, action: UnoAction): UnoReduceResult 
           targetName: target.name,
           amount: 2,
           message: `${catcher.name} caught ${target.name} without UNO! +2 cards.`,
+        },
+        now
+      );
+      state.stateVersion += 1;
+      return { state, newEvents };
+    }
+
+    case 'AUTO_CATCH_UNO': {
+      if (state.phase !== 'playing') return { state: input, newEvents };
+      if (!state.rules.unoCallEnabled || !state.rules.autoUnoCatch) {
+        return { state: input, newEvents };
+      }
+      if (!state.unoCatchTargetId) return { state: input, newEvents };
+      if (state.unoGraceUntil && now < state.unoGraceUntil) {
+        return { state: input, newEvents };
+      }
+      const target = state.players.find((p) => p.id === state.unoCatchTargetId);
+      state.unoCatchTargetId = null;
+      state.unoGraceUntil = null;
+      if (!target) return { state: input, newEvents };
+
+      drawCardsIntoHand(state, target, 2, newEvents, now);
+      pushEvent(
+        state,
+        newEvents,
+        {
+          kind: 'catch',
+          targetId: target.id,
+          targetName: target.name,
+          amount: 2,
+          message: `${target.name} forgot to say UNO! Auto +2 penalty!`,
         },
         now
       );
@@ -678,10 +723,11 @@ export function unoReducer(input: UnoState, action: UnoAction): UnoReduceResult 
         return { state, newEvents };
       }
 
-      // Track UNO catch window if player dropped to 1 card without calling UNO
+      // Track UNO catch window with 2-second grace period to say UNO
       if (state.rules.unoCallEnabled && ap.hand.length === 1) {
         if (!ap.saidUno) {
           state.unoCatchTargetId = ap.id;
+          state.unoGraceUntil = now + 2000;
         }
       } else if (ap.hand.length > 1) {
         ap.saidUno = false;
@@ -1107,6 +1153,7 @@ export function projectUnoStateForPlayer(state: UnoState, viewerId: string | nul
 
   return {
     roomId: state.roomId,
+    sessionId: state.sessionId,
     stateVersion: state.stateVersion,
     phase: state.phase,
     rules: { ...state.rules },
@@ -1145,6 +1192,7 @@ export function projectUnoStateForPlayer(state: UnoState, viewerId: string | nul
         }
       : null,
     unoCatchTargetId: state.unoCatchTargetId,
+    unoGraceUntil: state.unoGraceUntil,
     turnDeadline: state.turnDeadline,
     lastRoundSummary: state.lastRoundSummary,
     winnerId: state.winnerId,

@@ -16,11 +16,13 @@ export function decideUnoBotAction(state: UnoState, now: number): UnoAction | nu
     return null;
   }
 
-  // Bots occasionally catch humans who forgot UNO
+  // Bots only manually catch humans when Auto UNO Catch is disabled AND grace expired
   if (
     state.phase === 'playing' &&
     state.rules.unoCallEnabled &&
-    state.unoCatchTargetId
+    !state.rules.autoUnoCatch &&
+    state.unoCatchTargetId &&
+    (!state.unoGraceUntil || now >= state.unoGraceUntil)
   ) {
     const catcher = state.players.find((p) => p.isBot && p.id !== state.unoCatchTargetId);
     if (catcher) {

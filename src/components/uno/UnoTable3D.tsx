@@ -233,7 +233,10 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
       (me.handCount === 1 || (isMyTurn && me.handCount === 2))
   );
   const catchTarget =
-    !isAnimating && view.unoCatchTargetId
+    !isAnimating &&
+    !view.rules.autoUnoCatch &&
+    view.unoCatchTargetId &&
+    (!view.unoGraceUntil || nowMs >= view.unoGraceUntil)
       ? view.players.find((p) => p.id === view.unoCatchTargetId && p.id !== viewerId) ?? null
       : null;
 

@@ -721,11 +721,12 @@ export class UnoTextureCache {
     unoState: 'none' | 'uno' | 'catch',
     scoreText: string,
     isBot: boolean,
-    avatarDataUrl?: string | null
+    avatarDataUrl?: string | null,
+    isSleeping = false
   ): THREE.CanvasTexture {
     const avatarReady =
       avatarDataUrl && this.avatarImages.get(avatarDataUrl) instanceof HTMLImageElement;
-    const key = `${name}|${handCount}|${accentHex}|${isActive}|${unoState}|${scoreText}|${isBot}|${avatarReady ? avatarDataUrl!.slice(-18) : 'no'}`;
+    const key = `${name}|${handCount}|${accentHex}|${isActive}|${unoState}|${scoreText}|${isBot}|${isSleeping}|${avatarReady ? avatarDataUrl!.slice(-18) : 'no'}`;
     const cached = this.nameplates.get(key);
     if (cached) return cached;
 
@@ -760,8 +761,15 @@ export class UnoTextureCache {
     ctx.fillStyle = '#000000';
     ctx.fillRect(24, 54, w - 42, h - 70);
 
-    // Main sharp comic panel fill
-    ctx.fillStyle = unoState === 'catch' ? '#ff2e2e' : isActive ? '#ffe100' : '#fffdf2';
+    // Main sharp comic panel fill (muted slate tint when disconnected/sleeping)
+    ctx.fillStyle =
+      unoState === 'catch'
+        ? '#ff2e2e'
+        : isSleeping
+          ? '#d8d5e3'
+          : isActive
+            ? '#ffe100'
+            : '#fffdf2';
     ctx.fillRect(10, 40, w - 42, h - 70);
 
     // Subtle halftone corner strip
@@ -857,6 +865,26 @@ export class UnoTextureCache {
       ctx.font = '900 36px "Bangers", "Archivo", system-ui, sans-serif';
       ctx.fillStyle = unoState === 'catch' ? '#ffe100' : '#c81414';
       ctx.fillText(unoState === 'catch' ? 'CATCH! +2' : 'UNO!', 0, 2);
+      ctx.restore();
+    }
+
+    // Comic ZZZ sleeping bubble when a player disconnects / leaves mid-game
+    if (isSleeping) {
+      ctx.save();
+      ctx.translate(w - 122, 42);
+      ctx.rotate(0.08);
+      ctx.fillStyle = '#111111';
+      ctx.fillRect(-76 + 5, -28 + 5, 152, 56);
+      ctx.fillStyle = '#00c2ff';
+      ctx.fillRect(-76, -28, 152, 56);
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = '#111111';
+      ctx.strokeRect(-76, -28, 152, 56);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '900 38px "Bangers", "Archivo", system-ui, sans-serif';
+      ctx.fillStyle = '#111111';
+      ctx.fillText('Z Z Z ...', 0, 2);
       ctx.restore();
     }
 

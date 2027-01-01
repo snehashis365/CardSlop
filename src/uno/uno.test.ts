@@ -85,6 +85,17 @@ assert.equal(r.error, undefined);
 assert.equal(r.state.pendingDraw, 4);
 assert.equal(getActiveUnoPlayer(r.state)?.id, 'p2');
 
+// Default strictMatchingStacks: true blocks +4 on top of +2!
+const strictBlock = unoReducer(r.state, {
+  type: 'PLAY_CARD',
+  playerId: 'p2',
+  cardId: 'c2-w4',
+  chosenColor: 'blue',
+});
+assert.ok(strictBlock.error, 'strictMatchingStacks should block +4 on +2');
+
+// With strictMatchingStacks: false, +4 CAN stack on +2
+r.state.rules.strictMatchingStacks = false;
 const p0PreAuto = r.state.players[0].hand.length;
 r = unoReducer(r.state, {
   type: 'PLAY_CARD',
@@ -141,7 +152,8 @@ assert.equal(rAuto2.state.players[1].hand.length, 4); // 2 + 2 auto-dealt!
 assert.equal(getActiveUnoPlayer(rAuto2.state)?.id, 'p2'); // skipped straight past p1!
 assert.equal(rAuto2.newEvents.some((e) => e.kind === 'draw' && e.actorId === 'p1' && e.amount === 2), true);
 
-// Verify stacked +4 auto-deals when next player has NO +4 counter (and pauses when they DO)
+// Verify stacked +4 auto-deals when cross-stacking is enabled (strictMatchingStacks: false)
+stAuto.rules.strictMatchingStacks = false;
 stAuto.players[1].hand = [{ id: 'a1-d2', color: 'yellow', kind: 'draw2' }, { id: 'a1-y', color: 'green', kind: 'number', value: 4 }];
 stAuto.players[2].hand = [{ id: 'a2-w4', color: 'wild', kind: 'wild4' }, { id: 'a2-y', color: 'green', kind: 'number', value: 9 }];
 let rChain = unoReducer(stAuto, { type: 'PLAY_CARD', playerId: 'p0', cardId: 'a0-d2' });
@@ -233,14 +245,47 @@ u.players[0].hand = [
 ];
 u.players[0].saidUno = false;
 
-r = unoReducer(u, { type: 'PLAY_CARD', playerId: 'p0', cardId: 'p0-b5' });
+const t0 = 1_700_000_000_000;
+r = unoReducer(u, { type: 'PLAY_CARD', playerId: 'p0', cardId: 'p0-b5', now: t0 });
 assert.equal(r.error, undefined);
 assert.equal(r.state.unoCatchTargetId, 'p0');
+assert.equal(r.state.unoGraceUntil, t0 + 2000);
 
-r = unoReducer(r.state, { type: 'CATCH_UNO', playerId: 'p1', targetId: 'p0' });
+// Inside 2s grace window: manual catch is rejected
+const earlyCatch = unoReducer(r.state, {
+  type: 'CATCH_UNO',
+  playerId: 'p1',
+  targetId: 'p0',
+  now: t0 + 1000,
+});
+assert.ok(earlyCatch.error, 'Cannot catch during 2s UNO grace window');
+
+// After 2s grace window with autoUnoCatch: true (default): AUTO_CATCH_UNO deals +2 automatically
+const autoCatch = unoReducer(r.state, { type: 'AUTO_CATCH_UNO', now: t0 + 2001 });
+assert.equal(autoCatch.error, undefined);
+assert.equal(autoCatch.state.players[0].hand.length, 3); // 1 + 2 penalty
+assert.equal(autoCatch.state.unoCatchTargetId, null);
+assert.equal(autoCatch.state.unoGraceUntil, null);
+
+// Manual catch still works after grace when autoUnoCatch: false
+const manualCatchState = { ...r.state, rules: { ...r.state.rules, autoUnoCatch: false } };
+r = unoReducer(manualCatchState, {
+  type: 'CATCH_UNO',
+  playerId: 'p1',
+  targetId: 'p0',
+  now: t0 + 2001,
+});
 assert.equal(r.error, undefined);
 assert.equal(r.state.players[0].hand.length, 3); // 1 + 2 penalty
 assert.equal(r.state.unoCatchTargetId, null);
+
+// Session ID generated on start and cleared on return to lobby
+assert.ok(Boolean(u.sessionId), 'sessionId should be set for ongoing match');
+const lobRes = unoReducer(
+  { ...u, players: u.players.map((p, i) => ({ ...p, isHost: i === 0 })) },
+  { type: 'RETURN_TO_LOBBY', playerId: 'p0' }
+);
+assert.equal(lobRes.state.sessionId, null);
 
 // 6. Scoring sanity check
 assert.equal(

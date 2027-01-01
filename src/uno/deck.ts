@@ -98,7 +98,9 @@ export function canPlayCard(
   if (pendingDraw > 0) {
     if (!rules.allowStacking) return false;
     if (pendingDrawSource === 'draw2') {
-      return card.kind === 'draw2' || card.kind === 'wild4';
+      return rules.strictMatchingStacks
+        ? card.kind === 'draw2'
+        : card.kind === 'draw2' || card.kind === 'wild4';
     }
     if (pendingDrawSource === 'wild4') {
       return card.kind === 'wild4';

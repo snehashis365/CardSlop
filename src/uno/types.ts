@@ -30,12 +30,16 @@ export interface UnoRules {
   scoreTarget: 0 | 500;
   /** Default true per user preference; false = strict official */
   allowStacking: boolean;
+  /** Default true: +2 only stacks on +2 and +4 only stacks on +4. False allows +4 on +2. */
+  strictMatchingStacks: boolean;
   /** Default false (draw 1, play if valid or pass); true = draw until playable */
   drawUntilPlayable: boolean;
   /** Official Wild Draw Four bluff challenge rule */
   allowWild4Challenge: boolean;
   /** Official UNO call & +2 catch penalty */
   unoCallEnabled: boolean;
+  /** Default true: auto-applies +2 after 2s grace if UNO isn't called; false = manual Catch button */
+  autoUnoCatch: boolean;
   /** Disallow finishing on Skip/Reverse/+2/Wild/+4; calling UNO with only a power card gives +2 penalty */
   disallowPowerCardFinish: boolean;
   /** Multiplier for power/special cards in the deck (0.5 to 2.0, default 1.0 = official 108-card deck) */
@@ -122,6 +126,7 @@ export interface UnoLogEvent {
 
 export interface UnoState {
   roomId: string;
+  sessionId: string | null;
   stateVersion: number;
   phase: UnoPhase;
   rules: UnoRules;
@@ -141,8 +146,10 @@ export interface UnoState {
   drawnCardId: string | null;
   /** Active Wild +4 challenge opportunity for the current player */
   pendingChallenge: PendingChallenge | null;
-  /** Player who dropped to 1 card without pressing UNO; catchable until next action */
+  /** Player who dropped to 1 card without pressing UNO; catchable after grace expires */
   unoCatchTargetId: string | null;
+  /** Timestamp (ms) until which player has grace period to press UNO after playing */
+  unoGraceUntil: number | null;
   turnDeadline: number | null;
   lastRoundSummary: UnoRoundSummary | null;
   winnerId: string | null;
@@ -153,6 +160,7 @@ export interface UnoState {
 
 export interface UnoClientView {
   roomId: string;
+  sessionId: string | null;
   stateVersion: number;
   phase: UnoPhase;
   rules: UnoRules;
@@ -171,6 +179,7 @@ export interface UnoClientView {
   drawnCardId: string | null;
   pendingChallenge: Omit<PendingChallenge, 'offenderHadColorMatch'> | null;
   unoCatchTargetId: string | null;
+  unoGraceUntil: number | null;
   turnDeadline: number | null;
   lastRoundSummary: UnoRoundSummary | null;
   winnerId: string | null;
@@ -211,6 +220,7 @@ export type UnoAction =
   | { type: 'ACCEPT_WILD4'; playerId: string; now?: number }
   | { type: 'SAY_UNO'; playerId: string; now?: number }
   | { type: 'CATCH_UNO'; playerId: string; targetId: string; now?: number }
+  | { type: 'AUTO_CATCH_UNO'; now?: number }
   | { type: 'TURN_TIMEOUT'; now?: number }
   | { type: 'SET_PLAYER_STATUS'; playerId: string; status: ConnectionStatus }
   | { type: 'SET_EVENT_SOUND'; playerId: string; slot: EventSoundSlot; soundId: string }
@@ -226,9 +236,11 @@ export const DEFAULT_UNO_RULES: UnoRules = {
   maxPlayers: 8,
   scoreTarget: 0,
   allowStacking: true,
+  strictMatchingStacks: true,
   drawUntilPlayable: false,
   allowWild4Challenge: false,
   unoCallEnabled: true,
+  autoUnoCatch: true,
   disallowPowerCardFinish: false,
   powerCardFrequency: 1,
   turnTimerSec: 30,

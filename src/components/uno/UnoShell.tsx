@@ -8,7 +8,14 @@ import {
 } from '../../game/soundboardData';
 import type { LocalProfile } from '../../game/types';
 import { soundEngine } from '../../services/audio';
-import { extractRoomId, getRoomIdFromHash, setRoomHash } from '../../services/profile';
+import {
+  clearActiveSession,
+  extractRoomId,
+  getRoomIdFromHash,
+  loadActiveSession,
+  saveActiveSession,
+  setRoomHash,
+} from '../../services/profile';
 import { triggerHaptic } from '../../services/haptics';
 import { UnoCloudClient } from '../../services/unoCloud';
 import type { UnoAction, UnoClientView, UnoLogEvent } from '../../uno/types';
@@ -151,6 +158,7 @@ export const UnoShell: React.FC<UnoShellProps> = ({
   const [eventMemeEnabled, setEventMemeEnabled] = useState(true);
   const [soundCooldownUntil, setSoundCooldownUntil] = useState(0);
   const [webglError, setWebglError] = useState(false);
+  const [rejoinPrompt, setRejoinPrompt] = useState<{ roomId: string; sessionId: string } | null>(null);
   const clientRef = useRef<UnoCloudClient | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const autoJoinedRef = useRef(false);
@@ -176,6 +184,10 @@ export const UnoShell: React.FC<UnoShellProps> = ({
     setLatestPacket(null);
     setConnectionStatus('idle');
     setJoinError(null);
+    if (!preserveHash) {
+      clearActiveSession();
+      setRejoinPrompt(null);
+    }
     if (!preserveHash && typeof window !== 'undefined' && window.location.hash.includes('uno=')) {
       window.history.replaceState(null, '', window.location.pathname);
     }
@@ -199,6 +211,12 @@ export const UnoShell: React.FC<UnoShellProps> = ({
           setRoomState(nextState);
           packetSeqRef.current += 1;
           setLatestPacket({ seq: packetSeqRef.current, view: nextState, events });
+          if (nextState.sessionId && nextState.phase !== 'lobby' && nextState.phase !== 'game_over') {
+            saveActiveSession(nextState.roomId, nextState.sessionId);
+            setRejoinPrompt(null);
+          } else if (nextState.phase === 'game_over' || nextState.phase === 'lobby') {
+            clearActiveSession();
+          }
         },
         onSoundboard: (msg) => {
           soundEngine.playSoundboardClip(msg.soundId);
@@ -234,13 +252,46 @@ export const UnoShell: React.FC<UnoShellProps> = ({
     [cloudServerUrl, leaveRoom, profile, showToast]
   );
 
-  // Auto-join if opened via #uno=... invite link
+  // Auto-join if opened via #uno=... invite link; otherwise check for an ongoing match session
   useEffect(() => {
     if (initialRoomId && !autoJoinedRef.current) {
       autoJoinedRef.current = true;
       void connectToRoom(initialRoomId, false);
+      return;
     }
-  }, [initialRoomId, connectToRoom]);
+    if (!initialRoomId && !autoJoinedRef.current) {
+      autoJoinedRef.current = true;
+      const saved = loadActiveSession();
+      if (!saved) return;
+      const httpBase = cloudServerUrl.replace(/^wss:/i, 'https:').replace(/^ws:/i, 'http:');
+      void fetch(`${httpBase}/uno/room/${encodeURIComponent(saved.roomId)}?create=0`)
+        .then(async (res) => {
+          if (!res.ok) {
+            clearActiveSession();
+            return;
+          }
+          const data = (await res.json()) as {
+            ok?: boolean;
+            phase?: string;
+            sessionId?: string | null;
+          };
+          if (
+            data.ok &&
+            data.sessionId === saved.sessionId &&
+            data.phase &&
+            data.phase !== 'lobby' &&
+            data.phase !== 'game_over'
+          ) {
+            setRejoinPrompt({ roomId: saved.roomId, sessionId: saved.sessionId });
+          } else {
+            clearActiveSession();
+          }
+        })
+        .catch(() => {
+          // Ignore network errors silently during background reload check
+        });
+    }
+  }, [initialRoomId, connectToRoom, cloudServerUrl]);
 
   // Also auto-join if an invite hash is pasted/navigated into an already-open tab
   useEffect(() => {
@@ -346,6 +397,17 @@ export const UnoShell: React.FC<UnoShellProps> = ({
         onSwitchToVibePoly={handleExit}
         theme={theme}
         onToggleTheme={onToggleTheme}
+        rejoinPrompt={rejoinPrompt}
+        onRejoinMatch={() => {
+          if (!rejoinPrompt) return;
+          const roomId = rejoinPrompt.roomId;
+          setRejoinPrompt(null);
+          void connectToRoom(roomId, false);
+        }}
+        onDismissRejoin={() => {
+          clearActiveSession();
+          setRejoinPrompt(null);
+        }}
       />
     );
   }

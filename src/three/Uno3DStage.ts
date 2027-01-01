@@ -1617,6 +1617,7 @@ export class Uno3DStage {
       }
 
       // Floating nameplate with subtle vertical stagger in 7–8P to guarantee zero overlap
+      const isSleeping = !opp.isBot && opp.connectionStatus !== 'connected';
       const scoreText = view.rules.scoreTarget > 0 ? `${opp.score}p` : '';
       const plateTex = this.textures.getNameplate(
         opp.name,
@@ -1626,7 +1627,8 @@ export class Uno3DStage {
         unoState,
         scoreText,
         opp.isBot,
-        opp.avatarDataUrl
+        opp.avatarDataUrl,
+        isSleeping
       );
       const spriteMat = new THREE.SpriteMaterial({
         map: plateTex,
