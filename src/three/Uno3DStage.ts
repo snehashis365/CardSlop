@@ -187,6 +187,7 @@ export class Uno3DStage {
   private stepDuration = 0;
   private discardImpactBounce = 0;
   private cameraShake = 0;
+  private pendingOptimisticCardId: string | null = null;
 
   constructor(
     private container: HTMLElement,
@@ -721,14 +722,55 @@ export class Uno3DStage {
     });
   }
 
+  /** Launches the local player's card immediately on click before the cloud round-trip finishes. */
+  playOptimisticCard(card: UnoCard): void {
+    if (this.disposed || this.pendingOptimisticCardId) return;
+    const entry = this.handEntries.find((e) => e.card.id === card.id);
+    if (!entry) return;
+
+    this.pendingOptimisticCardId = card.id;
+    const origin = entry.group.position.clone();
+    // Hide the clicked card from hand immediately so it feels physically thrown
+    entry.group.visible = false;
+
+    const dir = new THREE.Vector3().subVectors(DISCARD_PILE_POS, origin);
+    dir.y = 0;
+    const dist = Math.max(0.1, dir.length());
+    dir.normalize();
+    const landOffset = Math.min(0.95, dist * 0.24);
+    const landSpot = new THREE.Vector3(
+      DISCARD_PILE_POS.x - dir.x * landOffset,
+      0.08,
+      DISCARD_PILE_POS.z - dir.z * landOffset
+    );
+    const dest = new THREE.Vector3(
+      DISCARD_PILE_POS.x + (Math.random() - 0.5) * 0.12,
+      0.16,
+      DISCARD_PILE_POS.z + (Math.random() - 0.5) * 0.12
+    );
+    this.spawnTossedCard(
+      card,
+      true,
+      origin,
+      landSpot,
+      dest,
+      0,
+      0.32,
+      1.15,
+      (Math.random() - 0.5) * 0.45
+    );
+    this.isMyTurn = false;
+    this.canDrawNow = false;
+  }
+
   /** Plays a crisp riffle shuffle animation at the draw pile position. */
   private spawnShuffleAnimation(baseDelay: number, speedMult: number): number {
     const left = DRAW_PILE_POS.clone().add(new THREE.Vector3(-0.78, 0.24, 0));
     const right = DRAW_PILE_POS.clone().add(new THREE.Vector3(0.78, 0.24, 0));
     const center = DRAW_PILE_POS.clone().add(new THREE.Vector3(0, 0.34, 0));
-    const cardCount = 8;
-    const stagger = 0.055 / speedMult;
-    const dur = 0.28 / speedMult;
+    const cardCount = 6;
+    const stagger = 0.036 / speedMult;
+    const dur = 0.2 / speedMult;
     for (let i = 0; i < cardCount; i++) {
       const from = i % 2 === 0 ? left : right;
       this.spawnFlyingCard(
@@ -738,15 +780,15 @@ export class Uno3DStage {
         center.clone().add(new THREE.Vector3(0, i * 0.015, 0)),
         baseDelay + i * stagger,
         dur,
-        0.55,
+        0.5,
         (i % 2 === 0 ? -1 : 1) * 0.16
       );
     }
     this.spawnPopSprite(
       new THREE.Vector3(DRAW_PILE_POS.x, 0.3, DRAW_PILE_POS.z),
       this.textures.getVfxBadge('SHUFFLE!', '#f59e0b', '#111318', '#fff7d6'),
-      1.5,
-      0.72 / speedMult
+      1.45,
+      0.56 / speedMult
     );
     return baseDelay + (cardCount - 1) * stagger + dur;
   }
@@ -754,11 +796,11 @@ export class Uno3DStage {
   /** Plays a sweeping round-robin deal to every seat + starter flip! */
   private spawnOpeningDeal(view: UnoClientView, speedMult: number): number {
     const shuffleEnd = this.spawnShuffleAnimation(0, speedMult);
-    const dealStart = shuffleEnd + 0.08 / speedMult;
+    const dealStart = shuffleEnd + 0.04 / speedMult;
     const seats = view.turnOrder.length > 0 ? view.turnOrder : view.players.map((p) => p.id);
-    const roundsToShow = Math.max(2, Math.min(4, Math.floor(18 / Math.max(2, seats.length))));
-    const stagger = 0.05 / speedMult;
-    const flyDur = 0.28 / speedMult;
+    const roundsToShow = Math.max(2, Math.min(3, Math.floor(14 / Math.max(2, seats.length))));
+    const stagger = 0.032 / speedMult;
+    const flyDur = 0.2 / speedMult;
     let idx = 0;
     for (let r = 0; r < roundsToShow; r++) {
       for (const pid of seats) {
@@ -770,8 +812,8 @@ export class Uno3DStage {
           dest,
           dealStart + idx * stagger,
           flyDur,
-          0.95,
-          (Math.random() - 0.5) * 0.28
+          0.9,
+          (Math.random() - 0.5) * 0.26
         );
         idx++;
       }
@@ -784,21 +826,21 @@ export class Uno3DStage {
         new THREE.Vector3(DRAW_PILE_POS.x, 0.4, DRAW_PILE_POS.z),
         new THREE.Vector3(0.42, 0.22, -0.05),
         new THREE.Vector3(DISCARD_PILE_POS.x, 0.14, DISCARD_PILE_POS.z),
-        dealEnd + 0.04 / speedMult,
-        0.42 / speedMult,
-        1.15,
-        (Math.random() - 0.5) * 0.25
+        dealEnd + 0.02 / speedMult,
+        0.3 / speedMult,
+        1.05,
+        (Math.random() - 0.5) * 0.22
       );
       this.spawnShockwave(
         DISCARD_PILE_POS,
         UNO_3D_COLOR_HEX[view.activeColor],
         3.6,
-        0.55 / speedMult,
-        dealEnd + 0.32 / speedMult
+        0.46 / speedMult,
+        dealEnd + 0.22 / speedMult
       );
-      return dealEnd + 0.46 / speedMult;
+      return dealEnd + 0.34 / speedMult;
     }
-    return dealEnd + 0.1;
+    return dealEnd + 0.05;
   }
 
   /** Plays a prism 4-color burst for Wild / Wild +4 cards. */
@@ -851,11 +893,17 @@ export class Uno3DStage {
 
     const prev = this.displayedView;
     const next = step.view;
-    const speedMult = this.animQueue.length >= 2 ? 1.5 : 1.0;
+    const speedMult = this.animQueue.length >= 2 ? 1.65 : 1.0;
 
-    let maxDur = 0.18;
+    let maxDur = 0.08;
     const topChanged =
       next.topDiscard?.id && next.topDiscard.id !== prev.topDiscard?.id;
+    const wasOptimistic =
+      Boolean(this.pendingOptimisticCardId) &&
+      next.topDiscard?.id === this.pendingOptimisticCardId;
+    if (this.pendingOptimisticCardId) {
+      this.pendingOptimisticCardId = null;
+    }
 
     // Opening round: full shuffle + round-robin deal + starter flip!
     if (step.events.some((e) => e.kind === 'start')) {
@@ -893,7 +941,7 @@ export class Uno3DStage {
         1.75,
         0.78 / speedMult
       );
-      maxDur = Math.max(maxDur, 0.78 / speedMult);
+      maxDur = Math.max(maxDur, 0.34 / speedMult);
     }
 
     let playCardLandsAt = 0;
@@ -935,20 +983,26 @@ export class Uno3DStage {
           0.12 + Math.min(8, next.recentDiscards.length) * (CARD_D + 0.006),
           DISCARD_PILE_POS.z + (Math.random() - 0.5) * 0.14
         );
-        const flyDur = 0.5 / speedMult;
-        this.spawnTossedCard(
-          next.topDiscard,
-          true,
-          origin,
-          landSpot,
-          dest,
-          0,
-          flyDur,
-          1.35,
-          (Math.random() - 0.5) * 0.65
-        );
-        playCardLandsAt = flyDur * 0.86;
-        maxDur = Math.max(maxDur, flyDur + 0.16 / speedMult);
+        const flyDur = 0.34 / speedMult;
+        if (!wasOptimistic) {
+          this.spawnTossedCard(
+            next.topDiscard,
+            true,
+            origin,
+            landSpot,
+            dest,
+            0,
+            flyDur,
+            1.15,
+            (Math.random() - 0.5) * 0.6
+          );
+          playCardLandsAt = flyDur * 0.85;
+          maxDur = Math.max(maxDur, flyDur + 0.05 / speedMult);
+        } else {
+          // Card was already tossed optimistically on click!
+          playCardLandsAt = 0.06;
+          maxDur = Math.max(maxDur, 0.12);
+        }
 
         if (ev.kind === 'wild') {
           this.spawnWildPrismBurst(playCardLandsAt * 0.85, speedMult);
@@ -990,10 +1044,10 @@ export class Uno3DStage {
 
         if (ev.kind === 'skip' && ev.targetId) {
           const skipPos = this.getActorWorldOrigin(ev.targetId);
-          this.spawnPopSprite(skipPos, this.textures.getSkipBurstTexture(), 1.6, 0.76 / speedMult);
-          this.spawnShockwave(new THREE.Vector3(skipPos.x, 0.08, skipPos.z), '#ff2d38', 2.0, 0.52 / speedMult);
-          this.seatShakes.push({ playerId: ev.targetId, elapsed: 0, duration: 0.42 / speedMult });
-          maxDur = Math.max(maxDur, 0.78 / speedMult);
+          this.spawnPopSprite(skipPos, this.textures.getSkipBurstTexture(), 1.6, 0.65 / speedMult);
+          this.spawnShockwave(new THREE.Vector3(skipPos.x, 0.08, skipPos.z), '#ff2d38', 2.0, 0.45 / speedMult);
+          this.seatShakes.push({ playerId: ev.targetId, elapsed: 0, duration: 0.34 / speedMult });
+          maxDur = Math.max(maxDur, 0.42 / speedMult);
         }
       }
 
@@ -1010,11 +1064,11 @@ export class Uno3DStage {
             : ev.targetId;
         const dest = this.getActorWorldOrigin(recipientId);
         const drawCount = Math.min(8, Math.max(1, ev.amount ?? 1));
-        const stagger = 0.085 / speedMult;
-        const flyDur = 0.34 / speedMult;
+        const stagger = 0.055 / speedMult;
+        const flyDur = 0.25 / speedMult;
         const baseDelay = Math.max(
-          reshuffleEndAt > 0 ? reshuffleEndAt + 0.06 / speedMult : 0,
-          playCardLandsAt > 0 ? playCardLandsAt + 0.1 / speedMult : 0
+          reshuffleEndAt > 0 ? reshuffleEndAt + 0.04 / speedMult : 0,
+          playCardLandsAt > 0 ? playCardLandsAt + 0.05 / speedMult : 0
         );
         for (let i = 0; i < drawCount; i++) {
           this.spawnFlyingCard(
@@ -1046,9 +1100,9 @@ export class Uno3DStage {
 
       if (ev.kind === 'uno') {
         const pos = this.getActorWorldOrigin(ev.actorId);
-        this.spawnShockwave(new THREE.Vector3(pos.x, 0.08, pos.z), '#ffd200', 2.4, 0.62 / speedMult);
-        this.spawnPopSprite(pos, this.textures.getVfxBadge('UNO!', '#ffd200', '#111318', '#e81123'), 1.9, 0.82 / speedMult);
-        maxDur = Math.max(maxDur, 0.56 / speedMult);
+        this.spawnShockwave(new THREE.Vector3(pos.x, 0.08, pos.z), '#ffd200', 2.4, 0.56 / speedMult);
+        this.spawnPopSprite(pos, this.textures.getVfxBadge('UNO!', '#ffd200', '#111318', '#e81123'), 1.9, 0.72 / speedMult);
+        maxDur = Math.max(maxDur, 0.25 / speedMult);
       }
     }
 

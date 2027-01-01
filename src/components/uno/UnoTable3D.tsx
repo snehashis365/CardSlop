@@ -97,6 +97,8 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
             setPickingWildCardId(card.id);
             return;
           }
+          // Launch immediately in 3D before server round-trip for instant tactile feel!
+          stageRef.current?.playOptimisticCard(card);
           callbacksRef.current.onAction({
             type: 'PLAY_CARD',
             playerId: callbacksRef.current.viewerId,
@@ -226,6 +228,8 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
       return;
     }
     if (pickingWildCardId) {
+      const card = view.myHand.find((c) => c.id === pickingWildCardId);
+      if (card) stageRef.current?.playOptimisticCard(card);
       onAction({
         type: 'PLAY_CARD',
         playerId: viewerId,

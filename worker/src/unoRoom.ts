@@ -93,13 +93,13 @@ export class UnoRoom extends DurableObject<UnoEnv> {
     const now = Date.now();
     let nextAt = Number.POSITIVE_INFINITY;
 
-    // Give human players ~2.4s to press Catch before a bot does it
+    // Give human players a crisp window to press Catch before a bot does it
     if (
       state.unoCatchTargetId &&
       state.players.some((p) => p.isBot && p.id !== state.unoCatchTargetId)
     ) {
       const target = state.players.find((p) => p.id === state.unoCatchTargetId);
-      nextAt = Math.min(nextAt, now + (target?.isBot ? 1800 : 2400));
+      nextAt = Math.min(nextAt, now + (target?.isBot ? 1200 : 1900));
     }
 
     const ap = getActiveUnoPlayer(state);
@@ -113,7 +113,7 @@ export class UnoRoom extends DurableObject<UnoEnv> {
           lastEv.kind === 'reverse' ||
           lastEv.kind === 'skip' ||
           (lastEv.kind === 'draw' && (lastEv.amount ?? 1) >= 2));
-      const delay = state.drawnCardId ? 1250 : heavyLast ? 2400 : 1850;
+      const delay = state.drawnCardId ? 700 : heavyLast ? 1350 : 900;
       nextAt = Math.min(nextAt, now + delay);
     }
 
