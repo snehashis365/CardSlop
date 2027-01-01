@@ -21,7 +21,7 @@ import type { CardSlopTheme } from '../../services/theme';
 import { Uno3DStage } from '../../three/Uno3DStage';
 import { UnoSoundboardPane } from './UnoSoundboardPane';
 import { soundEngine } from '../../services/audio';
-import { isWildCard } from '../../uno/deck';
+import { canPlayCard, isWildCard } from '../../uno/deck';
 import {
   UNO_COLORS,
   type UnoAction,
@@ -111,6 +111,8 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
   const plateRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const colorPickerOpenedAtRef = useRef(0);
   const wasColorPickerOpenRef = useRef(false);
+  const drawInFlightRef = useRef(false);
+  const drawUnlockTimerRef = useRef<number | null>(null);
 
   const callbacksRef = useRef({ onAction, viewerId, onWebGLFallback, onStepStart });
   callbacksRef.current = { onAction, viewerId, onWebGLFallback, onStepStart };
@@ -136,6 +138,13 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
           });
         },
         onDrawCard: () => {
+          if (drawInFlightRef.current) return;
+          drawInFlightRef.current = true;
+          if (drawUnlockTimerRef.current) window.clearTimeout(drawUnlockTimerRef.current);
+          drawUnlockTimerRef.current = window.setTimeout(() => {
+            drawInFlightRef.current = false;
+          }, 1500);
+          triggerHaptic('tap');
           callbacksRef.current.onAction({
             type: 'DRAW_CARD',
             playerId: callbacksRef.current.viewerId,
@@ -247,8 +256,28 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
     return () => window.clearInterval(t);
   }, [state.turnDeadline]);
 
+  useEffect(() => {
+    drawInFlightRef.current = false;
+    if (drawUnlockTimerRef.current) {
+      window.clearTimeout(drawUnlockTimerRef.current);
+      drawUnlockTimerRef.current = null;
+    }
+  }, [state.stateVersion]);
+
+  useEffect(() => {
+    return () => {
+      if (drawUnlockTimerRef.current) window.clearTimeout(drawUnlockTimerRef.current);
+    };
+  }, []);
+
   const view = displayState;
   const activePlayerId = view.turnOrder[view.activePlayerIndex] ?? null;
+  const nextPlayerId =
+    view.turnOrder.length > 1
+      ? view.turnOrder[
+          (view.activePlayerIndex + view.direction + view.turnOrder.length) % view.turnOrder.length
+        ]
+      : null;
   const isMyTurn =
     !isAnimating &&
     (view.phase === 'playing' || view.phase === 'choosing_initial_color') &&
@@ -262,13 +291,29 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
   const canChallenge = Boolean(
     isMyTurn && view.pendingChallenge && view.pendingChallenge.victimId === viewerId
   );
+  const hasPlayableInHand = Boolean(
+    isMyTurn &&
+      view.myHand.some(
+        (c) =>
+          (!view.drawnCardId || view.drawnCardId === '__any__' || c.id === view.drawnCardId) &&
+          canPlayCard(
+            c,
+            view.topDiscard,
+            view.activeColor,
+            view.pendingDraw,
+            view.pendingDrawSource,
+            view.rules,
+            view.myHand.length
+          )
+      )
+  );
   const canSayUno = Boolean(
     !isAnimating &&
       view.phase === 'playing' &&
       view.rules.unoCallEnabled &&
       me &&
       !me.saidUno &&
-      (me.handCount === 1 || (isMyTurn && me.handCount === 2))
+      (me.handCount === 1 || (isMyTurn && me.handCount === 2 && hasPlayableInHand))
   );
   const catchTarget =
     !isAnimating &&
@@ -330,6 +375,7 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
 
   const renderOpponentBadge = (opp: UnoClientView['players'][number], compact: boolean) => {
     const isActive = opp.id === activePlayerId && view.phase === 'playing';
+    const isNext = !isActive && opp.id === nextPlayerId && view.phase === 'playing';
     const isCatchable = !view.rules.autoUnoCatch && opp.id === view.unoCatchTargetId;
     const isUno = opp.handCount === 1 && opp.saidUno;
     const isSleeping = !opp.isBot && opp.connectionStatus !== 'connected';
@@ -347,17 +393,19 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
             : undefined
         }
         className={[
-          'relative border-[2.5px] border-black shadow-[3px_3px_0_#000] select-none transition-colors',
+          'border-[2.5px] border-black shadow-[3px_3px_0_#000] select-none transition-colors',
           isCatchable
             ? 'bg-[#ff2e2e] text-white'
             : isSleeping
               ? 'bg-[#d8d5e3] text-[#111111]'
               : isActive
-                ? 'bg-[#ffe100] text-[#111111]'
-                : 'bg-[#fffdf2] text-[#111111]',
+                ? 'bg-[#ffe100] text-[#111111] ring-2 ring-[#111111]'
+                : isNext
+                  ? 'bg-[#e3f7ff] text-[#111111]'
+                  : 'bg-[#fffdf2] text-[#111111]',
           compact
-            ? 'flex items-center gap-1.5 px-1.5 py-1 min-w-0'
-            : 'fixed top-0 left-0 z-20 flex items-center gap-2 px-2 py-1.5 pointer-events-none will-change-transform',
+            ? 'relative flex items-center gap-1.5 px-1.5 py-1 min-w-0'
+            : 'fixed top-0 left-0 z-20 flex items-center gap-2 px-2 py-1.5 pointer-events-none will-change-transform whitespace-nowrap',
         ].join(' ')}
         style={
           compact
@@ -417,20 +465,30 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
           </div>
         </div>
 
-        {/* Tilted UNO! / CATCH! / ZZZ... comic stamps */}
+        {/* Tilted TURN / NEXT / UNO! / CATCH! / ZZZ... comic stamps */}
         {isCatchable && (
           <span className="absolute -top-2.5 -right-1.5 rotate-6 bg-[#ffe100] text-[#c81414] border-2 border-black shadow-[2px_2px_0_#000] font-comic text-[11px] px-1.5 leading-tight">
             CATCH!
           </span>
         )}
-        {!isCatchable && isUno && (
+        {!isCatchable && isSleeping && (
+          <span className="absolute -top-2.5 -right-1.5 rotate-6 bg-[#00c2ff] text-[#111111] border-2 border-black shadow-[2px_2px_0_#000] font-comic text-[11px] px-1.5 leading-tight animate-pulse">
+            ZZZ...
+          </span>
+        )}
+        {!isCatchable && !isSleeping && isUno && (
           <span className="absolute -top-2.5 -right-1.5 -rotate-6 bg-[#ffe100] text-[#c81414] border-2 border-black shadow-[2px_2px_0_#000] font-comic text-[11px] px-1.5 leading-tight">
             UNO!
           </span>
         )}
-        {isSleeping && (
-          <span className="absolute -top-2.5 -right-1.5 rotate-6 bg-[#00c2ff] text-[#111111] border-2 border-black shadow-[2px_2px_0_#000] font-comic text-[11px] px-1.5 leading-tight animate-pulse">
-            ZZZ...
+        {!isCatchable && !isSleeping && !isUno && isActive && (
+          <span className="absolute -top-2.5 -right-1.5 -rotate-3 bg-[#c81414] text-[#ffe100] border-2 border-black shadow-[2px_2px_0_#000] font-comic text-[10px] px-1.5 leading-tight">
+            TURN
+          </span>
+        )}
+        {!isCatchable && !isSleeping && !isUno && !isActive && isNext && (
+          <span className="absolute -top-2.5 -right-1.5 rotate-3 bg-[#00c2ff] text-[#111111] border-2 border-black shadow-[2px_2px_0_#000] font-mono text-[8px] font-black px-1 py-0.5 leading-none">
+            NEXT
           </span>
         )}
       </div>
@@ -582,7 +640,7 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
       {/* Portrait phone: crisp docked comic opponent rail directly under top HUD */}
       {isPortrait && opponents.length > 0 && (
         <div
-          className="relative z-20 px-2 pt-1 pointer-events-none"
+          className="relative z-20 px-2 pt-2.5 pointer-events-none"
           style={{
             paddingLeft: 'max(0.5rem, env(safe-area-inset-left))',
             paddingRight: 'max(0.5rem, env(safe-area-inset-right))',
@@ -671,21 +729,48 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
 
       {/* Action Controls: centered bottom normally, bottom-right on short landscape screens */}
       <div
-        className="fixed bottom-0 inset-x-0 [@media(max-height:520px)]:left-auto [@media(max-height:520px)]:right-3 z-30 flex items-center justify-center [@media(max-height:520px)]:justify-end flex-wrap gap-2.5 px-3 pointer-events-none"
+        className="fixed bottom-0 inset-x-0 [@media(max-height:520px)]:left-auto [@media(max-height:520px)]:right-3 z-30 flex items-center justify-center [@media(max-height:520px)]:justify-end flex-wrap gap-2 px-3 pointer-events-none"
         style={{
           paddingBottom: 'max(0.85rem, env(safe-area-inset-bottom))',
           paddingRight: 'max(0.75rem, env(safe-area-inset-right))',
         }}
       >
-        <div className="flex items-center justify-center flex-wrap gap-2.5 pointer-events-auto">
+        <div className="flex items-center justify-center flex-wrap gap-2 pointer-events-auto">
+          {/* Player's own card count badge + NEXT indicator */}
+          {me && view.phase === 'playing' && (
+            <div
+              className={[
+                'comic-panel-sm px-2.5 py-1.5 [@media(max-height:520px)]:px-2 [@media(max-height:520px)]:py-1 font-mono text-[11px] [@media(max-height:520px)]:text-[10px] font-bold uppercase tabular-nums flex items-center gap-1.5 leading-none',
+                me.handCount === 1 && !me.saidUno
+                  ? 'bg-[#ff2e2e] text-[#ffe100] animate-pulse'
+                  : isMyTurn
+                    ? 'bg-[#ffe100] text-[#111111]'
+                    : 'cs-surface cs-text',
+              ].join(' ')}
+            >
+              <span>YOU: {me.handCount}</span>
+              {nextPlayerId === viewerId && !isMyTurn && (
+                <span className="bg-[#00c2ff] text-[#111111] border border-black px-1 py-0.5 text-[8px]">
+                  NEXT
+                </span>
+              )}
+            </div>
+          )}
+
           {isMyTurn && !view.drawnCardId && view.phase === 'playing' && !canChallenge && (
             <button
               type="button"
               onClick={() => {
+                if (drawInFlightRef.current) return;
+                drawInFlightRef.current = true;
+                if (drawUnlockTimerRef.current) window.clearTimeout(drawUnlockTimerRef.current);
+                drawUnlockTimerRef.current = window.setTimeout(() => {
+                  drawInFlightRef.current = false;
+                }, 1500);
                 triggerHaptic('tap');
                 onAction({ type: 'DRAW_CARD', playerId: viewerId });
               }}
-              className="comic-btn min-h-[46px] px-6 py-2 bg-[#ffe100] text-[#111111] font-comic text-xl uppercase leading-none"
+              className="comic-btn min-h-[46px] [@media(max-height:520px)]:min-h-[38px] px-6 [@media(max-height:520px)]:px-4 py-2 [@media(max-height:520px)]:py-1.5 bg-[#ffe100] text-[#111111] font-comic text-xl [@media(max-height:520px)]:text-lg uppercase leading-none"
             >
               {view.pendingDraw > 0 ? `TAKE +${view.pendingDraw}!` : 'DRAW CARD'}
               {remainingSec !== null && (

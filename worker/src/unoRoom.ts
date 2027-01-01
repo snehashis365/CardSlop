@@ -119,6 +119,14 @@ export class UnoRoom extends DurableObject<UnoEnv> {
           (lastEv.kind === 'draw' && (lastEv.amount ?? 1) >= 2));
       const delay = state.drawnCardId ? 700 : heavyLast ? 1350 : 900;
       nextAt = Math.min(nextAt, now + delay);
+    } else if (ap && !ap.isBot && ap.connectionStatus !== 'connected') {
+      // Auto-skip disconnected players quickly if at least one other active player/bot remains
+      const hasOtherActive = state.players.some(
+        (p) => p.id !== ap.id && (p.isBot || p.connectionStatus === 'connected')
+      );
+      if (hasOtherActive) {
+        nextAt = Math.min(nextAt, now + 950);
+      }
     }
 
     if (state.turnDeadline) {
@@ -332,6 +340,17 @@ export class UnoRoom extends DurableObject<UnoEnv> {
     if (botAction) {
       this.applyAndBroadcast(botAction);
       return;
+    }
+
+    const ap = getActiveUnoPlayer(cur);
+    if (ap && !ap.isBot && ap.connectionStatus !== 'connected') {
+      const hasOtherActive = cur.players.some(
+        (p) => p.id !== ap.id && (p.isBot || p.connectionStatus === 'connected')
+      );
+      if (hasOtherActive) {
+        this.applyAndBroadcast({ type: 'TURN_TIMEOUT', now });
+        return;
+      }
     }
 
     if (cur.turnDeadline && now >= cur.turnDeadline) {

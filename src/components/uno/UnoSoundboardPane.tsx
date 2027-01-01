@@ -36,8 +36,10 @@ export const UnoSoundboardPane: React.FC<UnoSoundboardPaneProps> = ({
   const [tab, setTab] = useState<'clips' | 'events'>('clips');
 
   useEffect(() => {
-    if (!open || cooldownUntil <= Date.now()) return;
-    setNow(Date.now());
+    if (!open) return;
+    const initialNow = Date.now();
+    setNow(initialNow);
+    if (cooldownUntil <= initialNow) return;
     const id = window.setInterval(() => {
       const t = Date.now();
       setNow(t);

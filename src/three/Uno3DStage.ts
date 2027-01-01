@@ -43,6 +43,7 @@ interface HandCardMesh {
   basePos: THREE.Vector3;
   baseRot: THREE.Euler;
   baseAngle: number;
+  baseScale: number;
   playable: boolean;
   selected: boolean;
 }
@@ -445,14 +446,15 @@ export class Uno3DStage {
   }
 
   private createAmbientMotes(): THREE.Points {
-    const count = 70;
+    const count = 42;
     const positions = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
-      const r = 7.2 + Math.random() * 7;
-      const a = Math.random() * Math.PI * 2;
-      positions[i * 3] = Math.cos(a) * r;
-      positions[i * 3 + 1] = 0.8 + Math.random() * 6.5;
-      positions[i * 3 + 2] = Math.sin(a) * r;
+      // Keep dust motes strictly BEHIND the table so none drift near the camera lens!
+      const angle = Math.PI * 0.65 + Math.random() * Math.PI * 0.7;
+      const r = 6.5 + Math.random() * 4.5;
+      positions[i * 3] = Math.sin(angle) * r;
+      positions[i * 3 + 1] = 2.0 + Math.random() * 5.2;
+      positions[i * 3 + 2] = Math.cos(angle) * r - 2.5;
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
@@ -462,17 +464,19 @@ export class Uno3DStage {
     c.height = size;
     const ctx = c.getContext('2d')!;
     const rg = ctx.createRadialGradient(size / 2, size / 2, 2, size / 2, size / 2, size / 2);
-    rg.addColorStop(0, 'rgba(255, 232, 175, 0.95)');
-    rg.addColorStop(0.4, 'rgba(255, 212, 128, 0.45)');
+    rg.addColorStop(0, 'rgba(255, 232, 175, 0.9)');
+    rg.addColorStop(0.45, 'rgba(255, 212, 128, 0.35)');
     rg.addColorStop(1, 'rgba(255, 200, 100, 0)');
     ctx.fillStyle = rg;
     ctx.fillRect(0, 0, size, size);
     const moteTex = new THREE.CanvasTexture(c);
+    // sizeAttenuation: false keeps motes tiny & crisp on EVERY phone DPR/camera distance
     const mat = new THREE.PointsMaterial({
       map: moteTex,
-      size: 0.24,
+      size: 4.5,
+      sizeAttenuation: false,
       transparent: true,
-      opacity: 0.55,
+      opacity: 0.42,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     });
@@ -806,6 +810,8 @@ export class Uno3DStage {
   }
 
   private spawnPopSprite(pos: THREE.Vector3, tex: THREE.CanvasTexture, scale = 1.45, duration = 0.68): void {
+    const isPortrait = (this.camera.aspect || 1) < 0.85;
+    const adjScale = scale * (isPortrait ? 0.68 : 1.0);
     const mat = new THREE.SpriteMaterial({
       map: tex,
       transparent: true,
@@ -813,11 +819,11 @@ export class Uno3DStage {
       toneMapped: false,
     });
     const sprite = new THREE.Sprite(mat);
-    sprite.position.set(pos.x, pos.y + 1.35, pos.z);
+    sprite.position.set(pos.x, pos.y + 1.25, pos.z);
     sprite.scale.set(0.2, 0.2, 1);
-    sprite.userData = { targetScale: scale };
+    sprite.userData = { targetScale: adjScale };
     this.fxGroup.add(sprite);
-    this.popSprites.push({ sprite, elapsed: 0, duration, baseY: pos.y + 1.35 });
+    this.popSprites.push({ sprite, elapsed: 0, duration, baseY: pos.y + 1.25 });
   }
 
   private spawnFlyingCard(
@@ -900,7 +906,72 @@ export class Uno3DStage {
     };
   }
 
-  /** Smoothly recomputes target fan positions/rotations for existing handEntries without rebuilding meshes. */
+  /** Computes card slot transform: single fan for small hands, crisp multi-row grid for high card counts! */
+  private computeHandSlot(
+    idx: number,
+    n: number,
+    playable: boolean,
+    selected: boolean
+  ): { x: number; y: number; z: number; angle: number; rotX: number; rotY: number; rotZ: number; scale: number } {
+    const isPortrait = (this.camera.aspect || 1) < 0.85;
+    const isShortLandscape = !isPortrait && (this.container.clientHeight || 800) < 520;
+    const singleRowMax = isPortrait ? 7 : isShortLandscape ? 11 : 10;
+
+    if (n <= singleRowMax) {
+      const maxAngleSpan = Math.min(
+        isPortrait ? 0.66 : isShortLandscape ? 1.05 : 0.96,
+        Math.max(0.18, (n - 1) * (isPortrait ? 0.095 : 0.1))
+      );
+      const fanRadius = 5.4;
+      const pivotY = isPortrait ? -3.65 : isShortLandscape ? -3.88 : -3.72;
+      const t = n === 1 ? 0 : (idx / (n - 1)) * 2 - 1;
+      const angle = t * (maxAngleSpan / 2);
+      const lift = selected ? 0.36 : playable ? 0.2 : 0;
+      return {
+        x: Math.sin(angle) * fanRadius,
+        y: Math.cos(angle) * fanRadius + pivotY + lift,
+        z: 4.18 + idx * 0.085 + (selected ? 0.18 : 0),
+        angle,
+        rotX: Math.PI * 0.31,
+        rotY: -angle * 0.1,
+        rotZ: -angle * 0.5,
+        scale: isPortrait ? 0.82 : isShortLandscape ? 0.78 : 0.86,
+      };
+    }
+
+    // Multi-row grid for large hands (kept low in foreground so center draw/discard stay completely clear!)
+    const cols = isPortrait
+      ? Math.min(6, Math.ceil(n / (n > 12 ? 3 : 2)))
+      : Math.min(10, Math.ceil(n / (n > 20 ? 3 : 2)));
+    const rows = Math.ceil(n / cols);
+    const row = Math.floor(idx / cols); // 0 = back/top row, rows-1 = front/bottom row
+    const col = idx % cols;
+    const rowCount = row === rows - 1 ? n - row * cols : cols;
+    const tCol = rowCount === 1 ? 0 : col - (rowCount - 1) / 2;
+
+    const cardScale = rows >= 3 ? (isPortrait ? 0.56 : 0.62) : isPortrait ? 0.64 : isShortLandscape ? 0.64 : 0.72;
+    const colStep = isPortrait ? (cols >= 6 ? 0.58 : 0.66) : cols >= 9 ? 0.68 : 0.78;
+    const rowStepY = rows >= 3 ? 0.62 : isShortLandscape ? 0.62 : 0.74;
+    const rowStepZ = 0.44;
+
+    const baseLift = selected ? 0.28 : playable ? 0.14 : 0;
+    const x = tCol * colStep;
+    const y = (rows - 1 - row) * rowStepY + (isPortrait ? 0.82 : isShortLandscape ? 0.62 : 0.78) + baseLift;
+    const z = (isShortLandscape ? 4.25 : 3.95) + row * rowStepZ + col * 0.03 + (selected ? 0.18 : 0);
+
+    return {
+      x,
+      y,
+      z,
+      angle: 0,
+      rotX: Math.PI * 0.3,
+      rotY: 0,
+      rotZ: 0,
+      scale: cardScale,
+    };
+  }
+
+  /** Smoothly recomputes target fan/grid positions for existing handEntries without rebuilding meshes. */
   private reflowHandTargets(
     view?: UnoClientView | null,
     selectedWildCardId: string | null = null
@@ -908,15 +979,7 @@ export class Uno3DStage {
     const n = this.handEntries.length;
     if (n === 0) return;
 
-    const maxAngleSpan = Math.min(0.92, Math.max(0.18, (n - 1) * 0.105));
-    const fanRadius = 5.4;
-    const pivotY = -3.72;
-
     this.handEntries.forEach((entry, idx) => {
-      const t = n === 1 ? 0 : (idx / (n - 1)) * 2 - 1;
-      const angle = t * (maxAngleSpan / 2);
-      const x = Math.sin(angle) * fanRadius;
-      const archY = Math.cos(angle) * fanRadius + pivotY;
       const selected = entry.card.id === selectedWildCardId;
       const playable = view
         ? this.isMyTurn &&
@@ -936,12 +999,12 @@ export class Uno3DStage {
       entry.playable = playable;
       entry.selected = selected;
 
-      const lift = selected ? 0.38 : playable ? 0.22 : 0;
-      const zDepth = 4.18 + idx * 0.085 + (selected ? 0.18 : 0);
-
-      entry.baseAngle = angle;
-      entry.basePos.set(x, archY + lift, zDepth);
-      entry.baseRot.set(Math.PI * 0.31, -angle * 0.1, -angle * 0.5, 'YXZ');
+      const slot = this.computeHandSlot(idx, n, playable, selected);
+      entry.baseAngle = slot.angle;
+      entry.baseScale = slot.scale;
+      entry.basePos.set(slot.x, slot.y, slot.z);
+      entry.baseRot.set(slot.rotX, slot.rotY, slot.rotZ, 'YXZ');
+      entry.group.scale.set(slot.scale, slot.scale, slot.scale);
     });
   }
 
@@ -1146,6 +1209,7 @@ export class Uno3DStage {
       basePos: group.position.clone(),
       baseRot: group.rotation.clone(),
       baseAngle: 0,
+      baseScale: 0.86,
       playable: false,
       selected: false,
     });
@@ -1770,7 +1834,7 @@ export class Uno3DStage {
       }
 
       // Store crisp HTML nameplate 3D world anchor (projected directly to DOM in landscape/desktop — zero WebGL blur!)
-      const anchorY = plateYBase + (n >= 6 && idx % 2 === 1 ? 0.32 : 0) - 0.12;
+      const anchorY = (n >= 6 ? 1.62 : 1.82) + (n >= 6 && idx % 2 === 1 ? 0.52 : 0);
       this.seatPlateAnchors.set(opp.id, new THREE.Vector3(sx, anchorY, sz));
 
       this.opponentSeats.set(opp.id, seat);
@@ -1786,12 +1850,6 @@ export class Uno3DStage {
     const cards = view.myHand;
     const n = cards.length;
     if (n === 0) return;
-
-    // Natural human-held overlapping fan radiating from a palm pivot below center!
-    // Left-to-right overlap keeps every card's top-left index fully visible while staying compact.
-    const maxAngleSpan = Math.min(0.92, Math.max(0.18, (n - 1) * 0.105));
-    const fanRadius = 5.4;
-    const pivotY = -3.72;
 
     cards.forEach((card, idx) => {
       const playable =
@@ -1809,25 +1867,17 @@ export class Uno3DStage {
           n
         );
       const selected = card.id === selectedWildCardId;
-
-      const t = n === 1 ? 0 : (idx / (n - 1)) * 2 - 1;
-      const angle = t * (maxAngleSpan / 2); // negative = left, positive = right
-      const x = Math.sin(angle) * fanRadius;
-      const archY = Math.cos(angle) * fanRadius + pivotY;
-      const lift = selected ? 0.38 : playable ? 0.22 : 0;
-      const zDepth = 4.18 + idx * 0.085 + (selected ? 0.18 : 0);
+      const slot = this.computeHandSlot(idx, n, playable, selected);
 
       const { group, hitMesh, haloMesh } = this.createRoundedCard(card, true, {
         dimmed: this.isMyTurn && !playable,
         halo: playable || selected,
       });
-      group.scale.set(0.86, 0.86, 0.86);
-      group.position.set(x, archY + lift, zDepth);
+      group.scale.set(slot.scale, slot.scale, slot.scale);
+      group.position.set(slot.x, slot.y, slot.z);
 
       group.rotation.order = 'YXZ';
-      group.rotation.x = Math.PI * 0.31;
-      group.rotation.y = -angle * 0.1;
-      group.rotation.z = -angle * 0.5;
+      group.rotation.set(slot.rotX, slot.rotY, slot.rotZ);
 
       this.handGroup.add(group);
       this.handEntries.push({
@@ -1837,7 +1887,8 @@ export class Uno3DStage {
         haloMesh,
         basePos: group.position.clone(),
         baseRot: group.rotation.clone(),
-        baseAngle: angle,
+        baseAngle: slot.angle,
+        baseScale: slot.scale,
         playable,
         selected,
       });
@@ -2092,11 +2143,14 @@ export class Uno3DStage {
     this.drawHintRing.visible = showDrawHint;
     this.drawHintSprite.visible = showDrawHint;
     if (showDrawHint) {
+      const isPortraitHint = (this.camera.aspect || 1) < 0.85;
       const pulse = 0.5 + 0.5 * Math.sin(this.elapsedTotal * 6.5);
       const rs = 1.0 + pulse * 0.16;
       this.drawHintRing.scale.set(rs, 1, rs);
       this.drawHintMat.opacity = 0.6 + pulse * 0.38;
-      this.drawHintSprite.position.y = 1.02 + pulse * 0.16;
+      const hw = isPortraitHint ? 0.92 : 1.22;
+      this.drawHintSprite.scale.set(hw, hw * 0.5, 1);
+      this.drawHintSprite.position.y = 1.0 + pulse * 0.14;
     }
 
     const drawTargetY =
@@ -2122,7 +2176,7 @@ export class Uno3DStage {
       const targetX = entry.basePos.x + Math.sin(entry.baseAngle) * pull * 0.45;
       const targetY = entry.basePos.y + idleBob + Math.cos(entry.baseAngle) * pull;
       const targetZ = entry.basePos.z + (hovered ? 0.14 : 0);
-      const targetScale = hovered || entry.selected ? 0.98 : 0.86;
+      const targetScale = hovered || entry.selected ? entry.baseScale * 1.14 : entry.baseScale;
       entry.group.position.x = THREE.MathUtils.lerp(entry.group.position.x, targetX, dt * 14);
       entry.group.position.y = THREE.MathUtils.lerp(entry.group.position.y, targetY, dt * 14);
       entry.group.position.z = THREE.MathUtils.lerp(entry.group.position.z, targetZ, dt * 14);

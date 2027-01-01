@@ -26,6 +26,8 @@ function makePlayingState(playerCount: number, rulesOverride = {}): UnoState {
   }
   const start = unoReducer(state, { type: 'START_GAME', playerId: 'p0', now: 1000 });
   assert.equal(start.error, undefined);
+  // Restore deterministic order inside test helper (separate test verifies real shuffle)
+  start.state.turnOrder = start.state.players.map((p) => p.id);
   return start.state;
 }
 
@@ -344,5 +346,119 @@ assert.equal(createOfficialUnoDeck(0.5).length, 76 + 12 + 4); // 92
 assert.equal(createOfficialUnoDeck(1).length, 108);
 assert.equal(createOfficialUnoDeck(1.5).length, 76 + 36 + 12); // 124
 assert.equal(createOfficialUnoDeck(2).length, 76 + 48 + 16); // 140
+
+// 7. Regression tests: DRAW_CARD draws EXACTLY 1 card when drawUntilPlayable is false
+{
+  const d = makePlayingState(3, { drawUntilPlayable: false, allowStacking: true });
+  d.phase = 'playing';
+  d.activePlayerIndex = 0;
+  d.pendingDraw = 0;
+  d.pendingDrawSource = null;
+  d.activeColor = 'red';
+  d.discardPile = [{ id: 'dt-top', color: 'red', kind: 'number', value: 5 }];
+  d.players[0].hand = [{ id: 'dh-1', color: 'blue', kind: 'number', value: 2 }];
+  d.drawPile = [
+    { id: 'dd-1', color: 'green', kind: 'number', value: 9 },
+    { id: 'dd-2', color: 'yellow', kind: 'number', value: 8 },
+  ];
+  const res1 = unoReducer(d, { type: 'DRAW_CARD', playerId: 'p0' });
+  assert.equal(res1.error, undefined);
+  assert.equal(res1.state.players[0].hand.length, 2, 'Should draw EXACTLY 1 card (not multiple)');
+  assert.equal(res1.newEvents.filter((e) => e.kind === 'draw')[0]?.amount, 1);
+
+  // Even when player already has a playable card, DRAW_CARD draws EXACTLY 1 and keeps turn open
+  const d2 = makePlayingState(3, { drawUntilPlayable: false });
+  d2.phase = 'playing';
+  d2.activePlayerIndex = 0;
+  d2.pendingDraw = 0;
+  d2.activeColor = 'red';
+  d2.discardPile = [{ id: 'dt-top2', color: 'red', kind: 'number', value: 5 }];
+  d2.players[0].hand = [{ id: 'dh-r2', color: 'red', kind: 'number', value: 2 }];
+  d2.drawPile = [
+    { id: 'dd-b9', color: 'blue', kind: 'number', value: 9 },
+    { id: 'dd-g8', color: 'green', kind: 'number', value: 8 },
+  ];
+  const res2 = unoReducer(d2, { type: 'DRAW_CARD', playerId: 'p0' });
+  assert.equal(res2.error, undefined);
+  assert.equal(res2.state.players[0].hand.length, 2, 'Should draw EXACTLY 1 card');
+  assert.equal(res2.state.drawnCardId, '__any__', 'Turn stays open when holding a playable card');
+  assert.equal(getActiveUnoPlayer(res2.state)?.id, 'p0');
+
+  // Rapid duplicate DRAW_CARD is rejected and leaves hand at 2
+  const resDup = unoReducer(res2.state, { type: 'DRAW_CARD', playerId: 'p0' });
+  assert.ok(resDup.error, 'Duplicate DRAW_CARD must be rejected');
+  assert.equal(resDup.state.players[0].hand.length, 2);
+
+  // Even with drawUntilPlayable: true, intentionally drawing when ALREADY holding a playable card draws EXACTLY 1
+  const d3 = makePlayingState(3, { drawUntilPlayable: true });
+  d3.phase = 'playing';
+  d3.activePlayerIndex = 0;
+  d3.pendingDraw = 0;
+  d3.activeColor = 'red';
+  d3.discardPile = [{ id: 'dt-top3', color: 'red', kind: 'number', value: 5 }];
+  d3.players[0].hand = [{ id: 'dh-r3', color: 'red', kind: 'number', value: 3 }];
+  d3.drawPile = [
+    { id: 'dd-g1', color: 'green', kind: 'number', value: 1 },
+    { id: 'dd-b2', color: 'blue', kind: 'number', value: 2 },
+    { id: 'dd-y3', color: 'yellow', kind: 'number', value: 4 },
+  ];
+  const res3 = unoReducer(d3, { type: 'DRAW_CARD', playerId: 'p0' });
+  assert.equal(res3.error, undefined);
+  assert.equal(res3.state.players[0].hand.length, 2, 'Voluntary draw with playable card must draw only 1');
+  assert.equal(res3.state.drawnCardId, '__any__');
+
+  // With drawUntilPlayable: true and NO playable card, keeps drawing until playable is found
+  const d4 = makePlayingState(3, { drawUntilPlayable: true });
+  d4.phase = 'playing';
+  d4.activePlayerIndex = 0;
+  d4.pendingDraw = 0;
+  d4.activeColor = 'red';
+  d4.discardPile = [{ id: 'dt-top4', color: 'red', kind: 'number', value: 5 }];
+  d4.players[0].hand = [{ id: 'dh-b9', color: 'blue', kind: 'number', value: 9 }];
+  d4.drawPile = [
+    { id: 'dd-r4', color: 'red', kind: 'number', value: 4 },
+    { id: 'dd-g1b', color: 'green', kind: 'number', value: 1 },
+    { id: 'dd-y2b', color: 'yellow', kind: 'number', value: 2 },
+  ];
+  const res4 = unoReducer(d4, { type: 'DRAW_CARD', playerId: 'p0' });
+  assert.equal(res4.error, undefined);
+  assert.equal(res4.state.players[0].hand.length, 4, 'Draws until playable when none in hand');
+  assert.equal(res4.state.drawnCardId, 'dd-r4');
+
+  // Verify START_GAME / START_NEXT_ROUND shuffles player order across rounds
+  const seenOrders = new Set<string>();
+  let shState = createInitialUnoState('shuffle-test');
+  for (let i = 0; i < 6; i++) {
+    shState = unoReducer(shState, {
+      type: 'JOIN_LOBBY',
+      player: { id: `s${i}`, name: `S${i}`, accentColor: '#fff', avatarDataUrl: null, isHost: i === 0 },
+    }).state;
+  }
+  for (let r = 0; r < 10; r++) {
+    if (r > 0) shState = { ...shState, phase: 'round_over' };
+    const s = unoReducer(shState, {
+      type: r === 0 ? 'START_GAME' : 'START_NEXT_ROUND',
+      playerId: 's0',
+      now: 2000 + r,
+    });
+    assert.equal(s.error, undefined);
+    shState = s.state;
+    seenOrders.add(shState.turnOrder.join(','));
+  }
+  assert.ok(seenOrders.size >= 2, 'Player turnOrder should shuffle across rounds');
+
+  // Verify disconnected/away player's turn auto-skips cleanly without drawing
+  const away = makePlayingState(3);
+  away.phase = 'playing';
+  away.activePlayerIndex = 0;
+  away.pendingDraw = 0;
+  away.players[0].connectionStatus = 'reconnecting';
+  const awayPreCount = away.players[0].hand.length;
+  const skipRes = unoReducer(away, { type: 'TURN_TIMEOUT', now: 5000 });
+  assert.equal(skipRes.error, undefined);
+  assert.equal(skipRes.state.players[0].hand.length, awayPreCount, 'Away player should not draw on auto-skip');
+  assert.equal(getActiveUnoPlayer(skipRes.state)?.id, 'p1', 'Turn should advance past disconnected player');
+  assert.ok(skipRes.newEvents.some((e) => e.message.includes('ZZZ')));
+}
 
 console.log('ALL UNO TESTS PASSED!');

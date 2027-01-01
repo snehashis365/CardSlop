@@ -234,7 +234,8 @@ function setupRound(state: UnoState, out: UnoLogEvent[], now: number, resetScore
   }
 
   state.lastRoundSummary = null;
-  state.turnOrder = state.players.map((p) => p.id);
+  // Fairly shuffle seating / turn order at the start of every round
+  state.turnOrder = cryptoShuffle(state.players.map((p) => p.id));
   if (resetScores || !state.sessionId) {
     state.sessionId = `${state.roomId}-${now.toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
   }
@@ -995,11 +996,14 @@ export function unoReducer(input: UnoState, action: UnoAction): UnoReduceResult 
         return { state, newEvents };
       }
 
-      // Normal draw (1 card, or draw-until-playable if enabled)
+      // Normal draw (1 card, or draw-until-playable ONLY when player has no playable card in hand)
       const topDiscard = state.discardPile[state.discardPile.length - 1] ?? null;
+      const hadPlayableBeforeDraw = ap.hand.some((c) =>
+        canPlayCard(c, topDiscard, state.activeColor, 0, null, state.rules, ap.hand.length)
+      );
       let totalDrawn = 0;
       let lastDrawn: UnoCard | null = null;
-      const maxDraw = state.rules.drawUntilPlayable ? 24 : 1;
+      const maxDraw = state.rules.drawUntilPlayable && !hadPlayableBeforeDraw ? 24 : 1;
 
       for (let i = 0; i < maxDraw; i++) {
         const drawn = drawCardsIntoHand(state, ap, 1, newEvents, now);
@@ -1141,6 +1145,29 @@ export function unoReducer(input: UnoState, action: UnoAction): UnoReduceResult 
       if (state.phase !== 'playing') return { state: input, newEvents };
       const ap = getActiveUnoPlayer(state);
       if (!ap) return { state: input, newEvents };
+      // If a disconnected/away player's turn arrives (with no penalty stack to dodge),
+      // auto-skip cleanly without forcing a draw until they rejoin!
+      if (!ap.isBot && ap.connectionStatus !== 'connected' && state.pendingDraw === 0) {
+        const hasOtherActive = state.players.some(
+          (p) => p.id !== ap.id && (p.isBot || p.connectionStatus === 'connected')
+        );
+        if (hasOtherActive) {
+          pushEvent(
+            state,
+            newEvents,
+            {
+              kind: 'pass',
+              actorId: ap.id,
+              actorName: ap.name,
+              message: `${ap.name} is away (ZZZ) — turn skipped.`,
+            },
+            now
+          );
+          advanceTurn(state, 1, now);
+          state.stateVersion += 1;
+          return { state, newEvents };
+        }
+      }
       if (state.drawnCardId) {
         return unoReducer(input, { type: 'PASS_TURN', playerId: ap.id, now });
       }

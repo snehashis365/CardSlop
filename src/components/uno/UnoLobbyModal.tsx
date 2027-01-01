@@ -357,7 +357,7 @@ export const UnoLobbyModal: React.FC<UnoLobbyModalProps> = ({
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && joinCode.trim()) onJoinRoom(joinCode.trim());
                   }}
-                  placeholder="delta-4821 or paste invite link"
+                  placeholder="delta-4821 or link"
                   className="flex-1 px-3 py-2.5 cs-surface-alt border-[3px] border-black font-mono text-sm font-bold cs-text placeholder:opacity-45 focus:outline-none"
                 />
                 <button
