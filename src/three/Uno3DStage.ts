@@ -174,6 +174,11 @@ export class Uno3DStage {
   private targetGlowColor = new THREE.Color(UNO_3D_COLOR_HEX.red);
   private isMyTurn = false;
   private canDrawNow = false;
+  private mustDrawNow = false;
+  private drawHintRing!: THREE.Mesh;
+  private drawHintMat!: THREE.MeshBasicMaterial;
+  private drawHintSprite!: THREE.Sprite;
+  private drawHintLabel = '';
   private activeDealCounts: Record<string, number> | null = null;
   private selectedWildCardId: string | null = null;
   private disposed = false;
@@ -373,6 +378,34 @@ export class Uno3DStage {
     // Draw pile (no numeric counter — height naturally signals remaining reserve cards!)
     this.drawPileGroup.position.copy(DRAW_PILE_POS);
     this.scene.add(this.drawPileGroup);
+
+    // Comic yellow pulsing halo + badge highlighting the draw pile when player must draw
+    const drawRingGeo = new THREE.RingGeometry(0.76, 0.96, 48);
+    drawRingGeo.rotateX(-Math.PI / 2);
+    this.drawHintMat = new THREE.MeshBasicMaterial({
+      color: '#ffe100',
+      transparent: true,
+      opacity: 0.95,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+    });
+    this.drawHintRing = new THREE.Mesh(drawRingGeo, this.drawHintMat);
+    this.drawHintRing.position.set(DRAW_PILE_POS.x, 0.032, DRAW_PILE_POS.z);
+    this.drawHintRing.visible = false;
+    this.scene.add(this.drawHintRing);
+
+    const drawSpriteMat = new THREE.SpriteMaterial({
+      map: this.textures.getVfxBadge('DRAW!', '#ffe100', '#111111', '#111111'),
+      transparent: true,
+      depthTest: false,
+      toneMapped: false,
+    });
+    this.drawHintSprite = new THREE.Sprite(drawSpriteMat);
+    this.drawHintSprite.scale.set(1.22, 0.61, 1);
+    this.drawHintSprite.position.set(DRAW_PILE_POS.x, 1.05, DRAW_PILE_POS.z);
+    this.drawHintSprite.visible = false;
+    this.drawHintLabel = 'DRAW!';
+    this.scene.add(this.drawHintSprite);
 
     const hitGeo = new THREE.BoxGeometry(CARD_W + 0.35, 0.9, CARD_H + 0.35);
     this.drawHitMesh = new THREE.Mesh(hitGeo, new THREE.MeshBasicMaterial({ visible: false }));
@@ -1381,6 +1414,34 @@ export class Uno3DStage {
     this.isMyTurn = view.phase === 'playing' && activeId === viewerId && !this.activeStep;
     this.canDrawNow = this.isMyTurn && !view.drawnCardId;
 
+    const hasPlayable =
+      this.canDrawNow &&
+      view.myHand.some((card) =>
+        canPlayCard(
+          card,
+          view.topDiscard,
+          view.activeColor,
+          view.pendingDraw,
+          view.pendingDrawSource,
+          view.rules,
+          view.myHand.length
+        )
+      );
+    this.mustDrawNow = this.canDrawNow && !hasPlayable;
+    if (this.mustDrawNow) {
+      const nextLabel = view.pendingDraw > 0 ? `TAKE +${view.pendingDraw}!` : 'DRAW!';
+      if (nextLabel !== this.drawHintLabel) {
+        this.drawHintLabel = nextLabel;
+        (this.drawHintSprite.material as THREE.SpriteMaterial).map = this.textures.getVfxBadge(
+          nextLabel,
+          view.pendingDraw > 0 ? '#ff2e2e' : '#ffe100',
+          view.pendingDraw > 0 ? '#ffe100' : '#111111',
+          '#111111'
+        );
+        (this.drawHintSprite.material as THREE.SpriteMaterial).needsUpdate = true;
+      }
+    }
+
     this.rebuildDrawPile(view.drawCount);
     this.rebuildDiscardPile(view.recentDiscards);
     this.rebuildOpponents(view, viewerId, activeId);
@@ -1518,20 +1579,21 @@ export class Uno3DStage {
       ring.position.set(0, 0.03, 0);
       seat.add(ring);
 
-      // Compact separated fanned hand of rounded card-backs (raised cleanly above table & rim!)
+      // Compact separated fanned hand of rounded card-backs (raised above rim + spaced so zero clipping!)
       const shownCount = Math.min(maxVisibleCards, opp.handCount);
+      const cardZStep = CARD_D * cardScale + 0.036;
       for (let c = 0; c < shownCount; c++) {
         const t = shownCount === 1 ? 0 : (c / (shownCount - 1)) * 2 - 1;
         const { group: cardGroup } = this.createRoundedCard(null, false);
         cardGroup.scale.set(cardScale, cardScale, cardScale);
         cardGroup.position.set(
-          t * Math.min(fanHalfSpan, shownCount * 0.1),
-          0.92 * (cardScale / 0.64) + 0.08 - Math.abs(t) * 0.035,
-          c * 0.014
+          t * Math.min(fanHalfSpan, shownCount * 0.115),
+          0.92 * (cardScale / 0.64) + 0.1 - Math.abs(t) * 0.03,
+          c * cardZStep
         );
         cardGroup.rotation.order = 'YXZ';
         cardGroup.rotation.x = Math.PI / 2 - 0.24;
-        cardGroup.rotation.z = -t * 0.2;
+        cardGroup.rotation.z = -t * 0.14;
         seat.add(cardGroup);
       }
 
@@ -1862,7 +1924,23 @@ export class Uno3DStage {
       }
     }
 
-    const drawTargetY = this.hoveredDraw && this.canDrawNow && !this.activeStep ? 0.16 : 0.02;
+    const showDrawHint = this.mustDrawNow && this.canDrawNow && !this.activeStep;
+    this.drawHintRing.visible = showDrawHint;
+    this.drawHintSprite.visible = showDrawHint;
+    if (showDrawHint) {
+      const pulse = 0.5 + 0.5 * Math.sin(this.elapsedTotal * 6.5);
+      const rs = 1.0 + pulse * 0.16;
+      this.drawHintRing.scale.set(rs, 1, rs);
+      this.drawHintMat.opacity = 0.6 + pulse * 0.38;
+      this.drawHintSprite.position.y = 1.02 + pulse * 0.16;
+    }
+
+    const drawTargetY =
+      this.hoveredDraw && this.canDrawNow && !this.activeStep
+        ? 0.18
+        : showDrawHint
+          ? 0.07 + Math.sin(this.elapsedTotal * 5) * 0.04
+          : 0.02;
     this.drawPileGroup.position.y = THREE.MathUtils.lerp(
       this.drawPileGroup.position.y,
       drawTargetY,
