@@ -156,9 +156,11 @@ export class Uno3DStage {
   private hemiLight: THREE.HemisphereLight;
   private rimLight: THREE.DirectionalLight;
   private skyMat: THREE.MeshBasicMaterial;
+  private skyMesh: THREE.Mesh;
+  private currentTheme: 'light' | 'dark' = 'light';
   private targetGroundColor = new THREE.Color('#4a151c');
   private targetRimColor = new THREE.Color('#ff9ea6');
-  private targetSkyTint = new THREE.Color('#ffd9dc');
+  private targetSkyTint = new THREE.Color('#ffffff');
   private motes: THREE.Points;
 
   private handEntries: HandCardMesh[] = [];
@@ -249,16 +251,19 @@ export class Uno3DStage {
     this.scene.environment = this.envTarget.texture;
     this.scene.environmentIntensity = 0.38;
 
-    // Warm twilight lounge sky dome (subtly tinted by active color)
-    const skyGeo = new THREE.SphereGeometry(34, 32, 24);
+    // Comic Halftone Sunburst Arena backdrop (flat plane behind table, zero polar distortion!)
+    const skyGeo = new THREE.PlaneGeometry(58, 38);
     this.skyMat = new THREE.MeshBasicMaterial({
-      map: this.textures.getRoomBackdrop(),
-      color: this.targetSkyTint.clone(),
-      side: THREE.BackSide,
+      map: this.textures.getSunburstBackdrop(this.currentTheme),
+      color: '#ffffff',
       fog: false,
+      depthWrite: false,
       toneMapped: false,
     });
-    this.scene.add(new THREE.Mesh(skyGeo, this.skyMat));
+    this.skyMesh = new THREE.Mesh(skyGeo, this.skyMat);
+    this.skyMesh.position.set(0, 1.5, -14);
+    this.skyMesh.lookAt(this.camera.position);
+    this.scene.add(this.skyMesh);
 
     this.motes = this.createAmbientMotes();
     this.scene.add(this.motes);
@@ -669,13 +674,27 @@ export class Uno3DStage {
     this.controls.update();
   }
 
+  setTheme(theme: 'light' | 'dark'): void {
+    this.currentTheme = theme;
+    this.skyMat.map = this.textures.getSunburstBackdrop(theme);
+    this.skyMat.needsUpdate = true;
+    this.scene.background = new THREE.Color(theme === 'light' ? '#fffdf2' : '#19121f');
+    this.scene.fog = new THREE.FogExp2(theme === 'light' ? '#fff8df' : '#19121f', 0.016);
+    this.skyMesh.lookAt(this.camera.position);
+  }
+
   private setTargetActiveColor(hex: string): void {
     this.targetGlowColor.set(hex);
     const t = AMBIENT_TINTS[hex];
     if (t) {
       this.targetGroundColor.set(t.ground);
       this.targetRimColor.set(t.rim);
-      this.targetSkyTint.set(t.sky);
+      const target = new THREE.Color(t.sky);
+      this.targetSkyTint.copy(
+        this.currentTheme === 'light'
+          ? new THREE.Color('#ffffff').lerp(target, 0.35)
+          : new THREE.Color('#ffffff').lerp(target, 0.55)
+      );
     }
   }
   private getActorWorldOrigin(playerId?: string): THREE.Vector3 {
@@ -1805,6 +1824,9 @@ export class Uno3DStage {
     this.arrowSpinBoost = THREE.MathUtils.lerp(this.arrowSpinBoost, 0, dt * 3.5);
     this.arrowRingMesh.rotation.y -= this.currentDirection * dt * (0.42 + this.arrowSpinBoost);
 
+    // Keep sunburst backdrop cleanly facing camera with gentle slow energy
+    this.skyMesh.lookAt(this.camera.position);
+    this.skyMesh.rotation.z += Math.sin(this.elapsedTotal * 0.25) * 0.00018;
     this.motes.rotation.y += dt * 0.03;
 
     if (this.discardImpactBounce > 0.001) {

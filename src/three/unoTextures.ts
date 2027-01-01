@@ -121,6 +121,8 @@ export class UnoTextureCache {
   private feltTex: THREE.CanvasTexture | null = null;
   private woodTex: THREE.CanvasTexture | null = null;
   private roomBackdropTex: THREE.CanvasTexture | null = null;
+  private sunburstLightTex: THREE.CanvasTexture | null = null;
+  private sunburstDarkTex: THREE.CanvasTexture | null = null;
   private arrowCwTex: THREE.CanvasTexture | null = null;
   private arrowCcwTex: THREE.CanvasTexture | null = null;
   private skipBurstTex: THREE.CanvasTexture | null = null;
@@ -502,6 +504,74 @@ export class UnoTextureCache {
 
     this.roomBackdropTex = configureColorTex(canvas, 2);
     return this.roomBackdropTex;
+  }
+
+  /** Crisp flat-mapped comic halftone sunburst arena backdrop for Light & Deep Plum Dark themes. */
+  getSunburstBackdrop(theme: 'light' | 'dark'): THREE.CanvasTexture {
+    if (theme === 'light' && this.sunburstLightTex) return this.sunburstLightTex;
+    if (theme === 'dark' && this.sunburstDarkTex) return this.sunburstDarkTex;
+
+    const size = 1024;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d')!;
+    const cx = size / 2;
+    const cy = size * 0.48;
+    const maxR = size * 0.85;
+
+    const rayA = theme === 'light' ? '#fffdf2' : '#19121f';
+    const rayB = theme === 'light' ? '#ffe885' : '#2e1d3d';
+
+    ctx.fillStyle = rayA;
+    ctx.fillRect(0, 0, size, size);
+
+    // 24 sharp comic sunburst speed-line rays
+    const rayCount = 24;
+    const stepAngle = (Math.PI * 2) / rayCount;
+    ctx.fillStyle = rayB;
+    for (let i = 0; i < rayCount; i += 2) {
+      const a0 = i * stepAngle;
+      const a1 = a0 + stepAngle;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(a0) * maxR, cy + Math.sin(a0) * maxR);
+      ctx.lineTo(cx + Math.cos(a1) * maxR, cy + Math.sin(a1) * maxR);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Ben-Day halftone dots denser toward edges for authentic comic-page depth
+    const dotStep = 26;
+    ctx.fillStyle = theme === 'light' ? 'rgba(17, 17, 17, 0.11)' : 'rgba(255, 225, 0, 0.08)';
+    for (let y = 0; y < size; y += dotStep) {
+      for (let x = 0; x < size; x += dotStep) {
+        const dx = x - cx;
+        const dy = y - cy;
+        const dist = Math.min(1, Math.hypot(dx, dy) / (size * 0.62));
+        const r = 1.4 + dist * 3.1;
+        ctx.beginPath();
+        ctx.arc(x + ((Math.floor(y / dotStep) % 2) * dotStep) / 2, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Soft center comic glow behind the tabletop
+    const rg = ctx.createRadialGradient(cx, cy, 40, cx, cy, size * 0.42);
+    if (theme === 'light') {
+      rg.addColorStop(0, 'rgba(255, 255, 255, 0.42)');
+      rg.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    } else {
+      rg.addColorStop(0, 'rgba(255, 46, 46, 0.12)');
+      rg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    }
+    ctx.fillStyle = rg;
+    ctx.fillRect(0, 0, size, size);
+
+    const tex = configureColorTex(canvas, 4);
+    if (theme === 'light') this.sunburstLightTex = tex;
+    else this.sunburstDarkTex = tex;
+    return tex;
   }
 
   getDirectionArrowTexture(direction: 1 | -1): THREE.CanvasTexture {

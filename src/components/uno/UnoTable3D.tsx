@@ -129,6 +129,7 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
         },
       });
       stageRef.current = stage;
+      stage.setTheme(theme);
       const initialView = packet?.view ?? state;
       const initialEvents = packet?.events ?? [];
       lastPacketSeqRef.current = packet?.seq ?? -1;
@@ -197,6 +198,10 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
   useEffect(() => {
     stageRef.current?.setSelectedWildCard(pickingWildCardId);
   }, [pickingWildCardId]);
+
+  useEffect(() => {
+    stageRef.current?.setTheme(theme);
+  }, [theme]);
 
   useEffect(() => {
     if (!state.turnDeadline) return;
