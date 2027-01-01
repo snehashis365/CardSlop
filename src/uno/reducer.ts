@@ -650,7 +650,7 @@ export function unoReducer(input: UnoState, action: UnoAction): UnoReduceResult 
       const card = ap.hand[cardIdx];
 
       // If player drew a playable card this turn, only that drawn card may be played
-      if (state.drawnCardId && card.id !== state.drawnCardId) {
+      if (state.drawnCardId && state.drawnCardId !== '__any__' && card.id !== state.drawnCardId) {
         return fail('Play the card you just drew, or press Pass.');
       }
 
@@ -1011,11 +1011,16 @@ export function unoReducer(input: UnoState, action: UnoAction): UnoReduceResult 
         }
       }
 
-      if (
+      const drawnIsPlayable = Boolean(
         lastDrawn &&
-        canPlayCard(lastDrawn, topDiscard, state.activeColor, 0, null, state.rules)
-      ) {
-        state.drawnCardId = lastDrawn.id;
+          canPlayCard(lastDrawn, topDiscard, state.activeColor, 0, null, state.rules, ap.hand.length)
+      );
+      const anyPlayableInHand = ap.hand.some((c) =>
+        canPlayCard(c, topDiscard, state.activeColor, 0, null, state.rules, ap.hand.length)
+      );
+
+      if (drawnIsPlayable || anyPlayableInHand) {
+        state.drawnCardId = drawnIsPlayable && lastDrawn ? lastDrawn.id : '__any__';
         state.turnDeadline = computeDeadline(state.rules, now);
         pushEvent(
           state,

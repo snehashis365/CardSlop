@@ -94,6 +94,8 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
   const [copiedCode, setCopiedCode] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const lastPacketSeqRef = useRef(-1);
+  const colorPickerOpenedAtRef = useRef(0);
+  const wasColorPickerOpenRef = useRef(false);
 
   const callbacksRef = useRef({ onAction, viewerId, onWebGLFallback, onStepStart });
   callbacksRef.current = { onAction, viewerId, onWebGLFallback, onStepStart };
@@ -243,7 +245,16 @@ export const UnoTable3D: React.FC<UnoTable3DProps> = ({
   const needsColorPicker =
     pickingWildCardId !== null || (view.phase === 'choosing_initial_color' && isMyTurn);
 
+  useEffect(() => {
+    if (needsColorPicker && !wasColorPickerOpenRef.current) {
+      colorPickerOpenedAtRef.current = performance.now();
+    }
+    wasColorPickerOpenRef.current = needsColorPicker;
+  }, [needsColorPicker]);
+
   const handlePickColor = (color: UnoColor) => {
+    // Ignore delayed synthetic ghost-click from the touch that opened the picker on mobile
+    if (performance.now() - colorPickerOpenedAtRef.current < 380) return;
     if (view.phase === 'choosing_initial_color' && isMyTurn) {
       onAction({ type: 'CHOOSE_INITIAL_COLOR', playerId: viewerId, color });
       return;

@@ -658,16 +658,33 @@ export class Uno3DStage {
   private adjustCameraForPlayerCount(totalPlayers: number): void {
     const aspect = this.camera.aspect || 1.4;
     const isPortrait = aspect < 0.85;
-    const narrowExtra = isPortrait ? 3.8 : aspect < 1.25 ? 1.5 : 0;
-    if (totalPlayers >= 7) {
-      this.defaultCamPos.set(0, (isPortrait ? 9.8 : 7.2) + narrowExtra * 0.45, 11.4 + narrowExtra);
-      this.defaultCamTarget.set(0, 0.55, isPortrait ? -0.15 : 0.05);
-    } else if (totalPlayers >= 5) {
-      this.defaultCamPos.set(0, (isPortrait ? 9.2 : 6.5) + narrowExtra * 0.38, 10.2 + narrowExtra * 0.8);
-      this.defaultCamTarget.set(0, 0.55, isPortrait ? -0.1 : 0.15);
+    if (isPortrait) {
+      // Narrow phone portrait: pull back & center vertically so ALL 4-8 players + rim fit inside edges
+      if (totalPlayers >= 7) {
+        this.defaultCamPos.set(0, 11.4, 16.6);
+        this.defaultCamTarget.set(0, 0.35, -0.55);
+      } else if (totalPlayers >= 5) {
+        this.defaultCamPos.set(0, 10.6, 15.6);
+        this.defaultCamTarget.set(0, 0.35, -0.45);
+      } else if (totalPlayers === 4) {
+        this.defaultCamPos.set(0, 10.0, 14.8);
+        this.defaultCamTarget.set(0, 0.35, -0.35);
+      } else {
+        this.defaultCamPos.set(0, 9.0, 12.8);
+        this.defaultCamTarget.set(0, 0.45, -0.15);
+      }
     } else {
-      this.defaultCamPos.set(0, isPortrait ? 8.8 : 6.0, isPortrait ? 12.2 : 9.4);
-      this.defaultCamTarget.set(0, 0.55, isPortrait ? 0.0 : 0.25);
+      const narrowExtra = aspect < 1.25 ? 1.5 : 0;
+      if (totalPlayers >= 7) {
+        this.defaultCamPos.set(0, 7.2 + narrowExtra * 0.45, 11.4 + narrowExtra);
+        this.defaultCamTarget.set(0, 0.55, 0.05);
+      } else if (totalPlayers >= 5) {
+        this.defaultCamPos.set(0, 6.5 + narrowExtra * 0.38, 10.2 + narrowExtra * 0.8);
+        this.defaultCamTarget.set(0, 0.55, 0.15);
+      } else {
+        this.defaultCamPos.set(0, 6.0, 9.4);
+        this.defaultCamTarget.set(0, 0.55, 0.25);
+      }
     }
     this.camera.position.copy(this.defaultCamPos);
     this.controls.target.copy(this.defaultCamTarget);
@@ -843,7 +860,9 @@ export class Uno3DStage {
       const selected = entry.card.id === selectedWildCardId;
       const playable = view
         ? this.isMyTurn &&
-          (!view.drawnCardId || entry.card.id === view.drawnCardId) &&
+          (!view.drawnCardId ||
+            view.drawnCardId === '__any__' ||
+            entry.card.id === view.drawnCardId) &&
           canPlayCard(
             entry.card,
             view.topDiscard,
@@ -1530,23 +1549,96 @@ export class Uno3DStage {
     const n = opponents.length;
     if (n === 0) return;
 
-    // Seat opponents CLOCKWISE around the table: You (bottom) -> Left (1.5π) -> Top (π) -> Right (0.5π) -> You!
+    // Seat opponents CLOCKWISE around the table: You (bottom) -> Left -> Top -> Right -> You!
     // Matches direction === 1 (CW) arrows and turn order seamlessly.
-    const arcRadius = n >= 6 ? 4.95 : n >= 4 ? 4.6 : 4.0;
-    const minAngle =
-      n === 1 ? Math.PI : n === 2 ? Math.PI * 1.22 : n <= 4 ? Math.PI * 1.38 : Math.PI * 1.5;
-    const maxAngle =
-      n === 1 ? Math.PI : n === 2 ? Math.PI * 0.78 : n <= 4 ? Math.PI * 0.62 : Math.PI * 0.5;
+    const aspect = this.camera.aspect || 1;
+    const isPortrait = aspect < 0.85;
 
-    const isPhone = this.container.clientWidth < 640 || (this.camera.aspect || 1) < 0.85;
-    const cardScale = n >= 6 ? 0.54 : n >= 4 ? 0.64 : 0.74;
-    const maxVisibleCards = n >= 6 ? 5 : n >= 4 ? 7 : 9;
-    const fanHalfSpan = n >= 6 ? 0.42 : n >= 4 ? 0.68 : 0.92;
-    const basePlateX = n >= 6 ? 1.88 : n >= 4 ? 2.22 : 2.55;
-    const plateScaleX = basePlateX * (isPhone ? 1.28 : 1.0);
+    const arcRadius = isPortrait
+      ? n >= 6
+        ? 4.45
+        : n >= 4
+          ? 4.25
+          : 3.95
+      : n >= 6
+        ? 4.95
+        : n >= 4
+          ? 4.6
+          : 4.0;
+
+    // Narrower horizontal arc in portrait phones so outer seats never clip off-screen!
+    const minAngle = isPortrait
+      ? n === 1
+        ? Math.PI
+        : n === 2
+          ? Math.PI * 1.16
+          : n === 3
+            ? Math.PI * 1.26
+            : n <= 5
+              ? Math.PI * 1.29
+              : Math.PI * 1.31
+      : n === 1
+        ? Math.PI
+        : n === 2
+          ? Math.PI * 1.22
+          : n <= 4
+            ? Math.PI * 1.38
+            : Math.PI * 1.5;
+    const maxAngle = Math.PI * 2 - minAngle;
+
+    const cardScale = isPortrait
+      ? n >= 6
+        ? 0.44
+        : n >= 4
+          ? 0.5
+          : 0.58
+      : n >= 6
+        ? 0.54
+        : n >= 4
+          ? 0.64
+          : 0.74;
+    const maxVisibleCards = isPortrait
+      ? n >= 5
+        ? 4
+        : 5
+      : n >= 6
+        ? 5
+        : n >= 4
+          ? 7
+          : 9;
+    const fanHalfSpan = isPortrait
+      ? n >= 6
+        ? 0.34
+        : n >= 4
+          ? 0.44
+          : 0.56
+      : n >= 6
+        ? 0.42
+        : n >= 4
+          ? 0.68
+          : 0.92;
+    const plateScaleX = isPortrait
+      ? n >= 4
+        ? 1.52
+        : n === 3
+          ? 1.88
+          : 2.15
+      : n >= 6
+        ? 1.88
+        : n >= 4
+          ? 2.22
+          : 2.55;
     const plateScaleY = plateScaleX * (216 / 680);
-    const plateYBase = (n >= 6 ? 1.72 : 2.02) + (isPhone ? 0.14 : 0);
-    const coasterR = n >= 6 ? 0.64 : 0.84;
+    const plateYBase = isPortrait
+      ? n >= 6
+        ? 1.45
+        : n >= 4
+          ? 1.62
+          : 1.78
+      : n >= 6
+        ? 1.72
+        : 2.02;
+    const coasterR = isPortrait ? (n >= 6 ? 0.52 : 0.66) : n >= 6 ? 0.64 : 0.84;
 
     opponents.forEach((opp, idx) => {
       const angle =
@@ -1638,7 +1730,16 @@ export class Uno3DStage {
       });
       const sprite = new THREE.Sprite(spriteMat);
       sprite.scale.set(plateScaleX, plateScaleY, 1);
-      const staggerY = n >= 6 && idx % 2 === 1 ? 0.34 : 0;
+      // Stagger nameplates vertically in portrait 4P+ and desktop 7P+ so ZERO plates collide
+      const staggerY = isPortrait
+        ? n === 3 && idx === 1
+          ? 0.58
+          : n >= 4 && idx % 2 === 1
+            ? 0.68
+            : 0
+        : n >= 6 && idx % 2 === 1
+          ? 0.34
+          : 0;
       sprite.position.set(0, plateYBase + staggerY, 0.06);
       seat.add(sprite);
 
@@ -1664,7 +1765,9 @@ export class Uno3DStage {
     cards.forEach((card, idx) => {
       const playable =
         this.isMyTurn &&
-        (!view.drawnCardId || card.id === view.drawnCardId) &&
+        (!view.drawnCardId ||
+          view.drawnCardId === '__any__' ||
+          card.id === view.drawnCardId) &&
         canPlayCard(
           card,
           view.topDiscard,
@@ -1777,12 +1880,17 @@ export class Uno3DStage {
   private handleResize(): void {
     const w = Math.max(1, this.container.clientWidth);
     const h = Math.max(1, this.container.clientHeight);
-    this.camera.aspect = w / h;
-    this.camera.fov = w < 640 ? 58 : h < 500 ? 40 : 44;
+    const aspect = w / h;
+    this.camera.aspect = aspect;
+    this.camera.fov = w < 640 ? (aspect < 0.6 ? 62 : 58) : h < 500 ? 40 : 44;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
     if (this.displayedView) {
       this.adjustCameraForPlayerCount(this.displayedView.players.length);
+      const activeId = this.activeStep
+        ? null
+        : this.displayedView.turnOrder[this.displayedView.activePlayerIndex] ?? null;
+      this.rebuildOpponents(this.displayedView, this.viewerId, activeId);
     }
   }
 
